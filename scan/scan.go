@@ -1,0 +1,118 @@
+// تمرّر حزمة scan المدخلات غير الموثوقة تدريجياً إلى كواشف موثوقة لا تحتفظ بالحالة.
+package scan
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"regexp"
+	"strings"
+)
+
+// يجب ألا يحتفظ Detector بالسطر المستعار أو يعدّله.
+type Detector interface {
+	ID() string
+	Severity() string
+	Confidence() string
+	Match(line []byte) bool
+}
+
+type Finding struct {
+	Path        *string `json:"path"`
+	Severity    string  `json:"severity"`
+	Confidence  string  `json:"confidence"`
+	Fingerprint string  `json:"fingerprint"`
+	Rule        string  `json:"rule"`
+	Line        int     `json:"line"`
+}
+
+type Report struct {
+	Version  string    `json:"version"`
+	Findings []Finding `json:"findings"`
+}
+
+type Engine interface {
+	ScanSource(io.Reader, string) (Report, error)
+}
+
+// يطبّق Lines القواعد بترتيب تسجيلها. يجب أن تكون المعرّفات ثوابت محددة مسبقاً.
+type Lines []Detector
+
+const MaxLine = 1024 * 1024
+const MaxFindings = 10000
+
+func (rules Lines) Scan(r io.Reader) (Report, error) {
+	return rules.ScanSource(r, "")
+}
+
+var ruleID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+var level = regexp.MustCompile(`^(low|medium|high)$`)
+var relative = regexp.MustCompile(`^([a-zA-Z0-9_.-]+/)*[a-zA-Z0-9_.-]+$`)
+
+func SafePath(path string) bool {
+	return len(path) <= 512 && fs.ValidPath(path) && path != "." && relative.MatchString(path)
+}
+
+// صلاحية المسار للقراءة لا تعني صلاحية نشره. لا نحاول تخمين شكل السر.
+func publicPath(path string) bool {
+	for part := range strings.SplitSeq(path, "/") {
+		switch part {
+		case "src", "cmd", "internal", "pkg", "app", "lib", "config", "test", "tests",
+			"main.go", "config.go", "config.json", "config.yaml", "config.yml", "config.env",
+			"app.go", "app.py", "main.py", "index.js", "README.md", "go.mod", "Dockerfile":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// البصمة تصف الموضع فقط. لا تستقبل محتوى السطر أو قيمة السر.
+func fingerprint(path, rule string, line int) string {
+	data := fmt.Sprintf("codeguard-location-v1\x00%s\x00%s\x00%d", path, rule, line)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
+}
+
+func (rules Lines) ScanSource(r io.Reader, path string) (Report, error) {
+	var source *string
+	if path != "" {
+		if !SafePath(path) {
+			return Report{}, errors.New("مسار غير صالح")
+		}
+		if publicPath(path) {
+			source = &path
+		} else {
+			// لا نترك أثراً للاسم المحجوب في بصمة قابلة للمقارنة.
+			path = ""
+		}
+	}
+	for _, rule := range rules {
+		if !ruleID.MatchString(rule.ID()) || !level.MatchString(rule.Severity()) || !level.MatchString(rule.Confidence()) {
+			return Report{}, errors.New("خصائص القاعدة غير صالحة")
+		}
+	}
+	result := Report{Version: "2", Findings: []Finding{}}
+	s := bufio.NewScanner(r)
+	s.Buffer(make([]byte, 32*1024), MaxLine+2)
+	for n := 1; s.Scan(); n++ {
+		line := s.Bytes()
+		if len(line) > MaxLine {
+			return Report{}, errors.New("تجاوز طول السطر الحد المسموح")
+		}
+		for _, rule := range rules {
+			if rule.Match(line) {
+				if len(result.Findings) >= MaxFindings {
+					return Report{}, errors.New("تجاوز عدد النتائج الحد المسموح")
+				}
+				result.Findings = append(result.Findings, Finding{Rule: rule.ID(), Line: n, Path: source, Severity: rule.Severity(), Confidence: rule.Confidence(), Fingerprint: fingerprint(path, rule.ID(), n)})
+			}
+		}
+	}
+	if s.Err() != nil {
+		return Report{}, errors.New("تعذّر فحص المدخلات")
+	}
+	return result, nil
+}

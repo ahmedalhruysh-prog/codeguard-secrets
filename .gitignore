@@ -1,17 +1,17 @@
-# If you prefer the allow list template instead of the deny list, see community template:
+# لاستخدام قائمة سماح بدلاً من قائمة استبعاد، راجع قالب المجتمع أدناه.
 # https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
 #
-# Binaries for programs and plugins
+# الملفات التنفيذية والمكونات الإضافية
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
 
-# Test binary, built with `go test -c`
+# ملفات الاختبار التنفيذية الناتجة عن go test -c
 *.test
 
-# Code coverage profiles and other test artifacts
+# تقارير التغطية ومخرجات الاختبارات
 *.out
 coverage.html
 coverage.txt
@@ -19,16 +19,17 @@ coverage.xml
 *.coverprofile
 profile.cov
 
-# Dependency directories (remove the comment below to include it)
+# مجلدات التبعيات (أزل علامة التعليق لتجاهلها)
 # vendor/
 
-# Go workspace file
+# ملفات مساحة عمل Go
 go.work
 go.work.sum
 
-# env file
+# ملف البيئة
 .env
 
-# Editor/IDE
+# إعدادات المحررات وبيئات التطوير
 # .idea/
 # .vscode/
+/bin/
