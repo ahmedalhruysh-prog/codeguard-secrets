@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CodeGuard scan report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "findings"],
+  "properties": {
+    "version": {"const": "1"},
+    "findings": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "line"],
+        "properties": {
+          "rule": {"const": "credential-assignment"},
+          "line": {"type": "integer", "minimum": 1}
+        }
+      }
+    }
+  }
+}
