@@ -9,3 +9,12 @@ test:
 docker:
 	docker build -t codeguard:local .
 	docker run --rm --read-only --network none codeguard:local version
+
+.PHONY: schema fuzz
+schema: build
+	python3 schema/validate.py bin/codeguard
+
+FUZZTIME ?= 5s
+fuzz:
+	go test ./cmd/codeguard -run='^$$' -fuzz='^FuzzNoLeak$$' -fuzztime=$(FUZZTIME)
+	go test ./scan -run='^$$' -fuzz='^FuzzSafePath$$' -fuzztime=$(FUZZTIME)

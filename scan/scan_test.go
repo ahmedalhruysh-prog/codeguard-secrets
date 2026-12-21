@@ -39,6 +39,9 @@ func FuzzSafePath(f *testing.F) {
 		f.Add(name)
 	}
 	f.Fuzz(func(t *testing.T, name string) {
+		if SafePath(name) && (publicPath("private-"+name+"/main.go") || publicPath("src/private-"+name)) {
+			t.Fatal("سُمح بنشر اسم غير معتمد")
+		}
 		if !SafePath(name) {
 			return
 		}

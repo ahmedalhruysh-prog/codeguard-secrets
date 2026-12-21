@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"regexp"
+	"strings"
 )
 
 // يجب ألا يحتفظ Detector بالسطر المستعار أو يعدّله.
@@ -55,6 +56,20 @@ func SafePath(path string) bool {
 	return len(path) <= 512 && fs.ValidPath(path) && path != "." && relative.MatchString(path)
 }
 
+// صلاحية المسار للقراءة لا تعني صلاحية نشره. لا نحاول تخمين شكل السر.
+func publicPath(path string) bool {
+	for part := range strings.SplitSeq(path, "/") {
+		switch part {
+		case "src", "cmd", "internal", "pkg", "app", "lib", "config", "test", "tests",
+			"main.go", "config.go", "config.json", "config.yaml", "config.yml", "config.env",
+			"app.go", "app.py", "main.py", "index.js", "README.md", "go.mod", "Dockerfile":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // البصمة تصف الموضع فقط. لا تستقبل محتوى السطر أو قيمة السر.
 func fingerprint(path, rule string, line int) string {
 	data := fmt.Sprintf("codeguard-location-v1\x00%s\x00%s\x00%d", path, rule, line)
@@ -67,7 +82,12 @@ func (rules Lines) ScanSource(r io.Reader, path string) (Report, error) {
 		if !SafePath(path) {
 			return Report{}, errors.New("مسار غير صالح")
 		}
-		source = &path
+		if publicPath(path) {
+			source = &path
+		} else {
+			// لا نترك أثراً للاسم المحجوب في بصمة قابلة للمقارنة.
+			path = ""
+		}
 	}
 	for _, rule := range rules {
 		if !ruleID.MatchString(rule.ID()) || !level.MatchString(rule.Severity()) || !level.MatchString(rule.Confidence()) {

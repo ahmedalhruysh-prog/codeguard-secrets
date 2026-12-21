@@ -1,5 +1,10 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -7,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        target: [test, lint, build]
+        target: [test, lint, build, schema, fuzz]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -16,7 +21,14 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
+      - if: matrix.target == 'schema'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/schema"
+          "$RUNNER_TEMP/schema/bin/python" -m pip install jsonschema==4.26.0
+          echo "$RUNNER_TEMP/schema/bin" >> "$GITHUB_PATH"
       - run: make ${{ matrix.target }}
+        env:
+          FUZZTIME: ${{ github.event_name == 'schedule' && '60s' || '5s' }}
   docker:
     runs-on: ubuntu-latest
     steps:

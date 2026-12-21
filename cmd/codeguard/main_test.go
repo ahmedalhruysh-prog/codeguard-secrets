@@ -82,8 +82,8 @@ func TestFingerprintIndependence(t *testing.T) {
 		}
 		return report.Findings[0].Fingerprint
 	}
-	fp := get("a", "password=11111111")
-	if fp != get("a", "password=22222222") || fp == get("b", "password=11111111") || fp == get("a", "\npassword=11111111") {
+	fp := get("src/main.go", "password=11111111")
+	if fp != get("src/main.go", "password=22222222") || fp == get("cmd/main.go", "password=11111111") || fp == get("src/main.go", "\npassword=11111111") {
 		t.Fatal("البصمة لا تتبع الموضع وحده")
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -45,5 +46,32 @@ func TestFilePolicy(t *testing.T) {
 	if file, err := openRegular("null"); err == nil {
 		file.Close()
 		t.Fatal("قُبل جهاز")
+	}
+}
+
+func TestSensitivePath(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const marker = "SYNTHETIC_PRIVATE_TOKEN_8371"
+	const data = "password=synthetic-canary"
+	engine := scan.Lines{detectors.Assignment{}}
+	var expected, explanation bytes.Buffer
+	if run([]string{"scan", "--explain"}, strings.NewReader(data), &expected, &explanation, engine) != 1 {
+		t.Fatal("تعذّر إنشاء التقرير المرجعي")
+	}
+	for _, name := range []string{"src/" + marker + ".go", "src/" + marker + "/config.json", marker + "/src/main.go", "src/pin1234", "src/.env"} {
+		if os.MkdirAll(filepath.Dir(name), 0700) != nil || os.WriteFile(name, []byte(data), 0600) != nil {
+			t.Fatal("تعذّر إعداد اختبار حجب المسار")
+		}
+		var out, diag bytes.Buffer
+		code := run([]string{"scan", "--include-path", "--explain", name}, nil, &out, &diag, engine)
+		if code != 1 || !bytes.Equal(out.Bytes(), expected.Bytes()) || !bytes.Equal(diag.Bytes(), explanation.Bytes()) {
+			t.Fatal("أثّر اسم محجوب في التقرير أو البصمة أو الشرح")
+		}
+	}
+	for _, name := range []string{marker + "/missing", "../" + marker, "password=" + marker} {
+		var out, diag bytes.Buffer
+		if run([]string{"scan", "--include-path", name}, nil, &out, &diag, engine) != 2 || out.Len() != 0 || strings.Contains(diag.String(), marker) {
+			t.Fatal("تسرّب اسم حساس عند فشل فتح الملف")
+		}
 	}
 }
