@@ -1,0 +1,355 @@
+// تدير حزمة discovery اكتشاف الملفات وتوزيع واصفاتها على عدد محدود من العمال.
+package discovery
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
+)
+
+type Options struct {
+	Workers, MaxFiles, MaxDepth int
+	MaxFile, MaxTotal           int64
+	GitIgnore, IncludePath      bool
+	Include, Exclude            []string
+}
+
+func Defaults() Options {
+	return Options{Workers: 4, MaxFiles: 10000, MaxDepth: 32, MaxFile: 10_000_000, MaxTotal: 1_000_000_000}
+}
+
+func (o Options) Valid() bool {
+	if o.Workers < 1 || o.Workers > 32 || o.MaxFiles < 1 || o.MaxFiles > 100000 || o.MaxDepth < 0 || o.MaxDepth > 64 || o.MaxFile <= 0 || o.MaxTotal <= 0 || len(o.Include)+len(o.Exclude) > 128 {
+		return false
+	}
+	for _, patterns := range [][]string{o.Include, o.Exclude} {
+		for _, p := range patterns {
+			if r, ok := parseRule("", p); !ok || r.negate {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+type Finding struct {
+	scan.Finding
+	File int `json:"file"`
+}
+type Report struct {
+	Version    string         `json:"version"`
+	Findings   []Finding      `json:"findings"`
+	Discovered int            `json:"discovered"`
+	Scanned    int            `json:"scanned"`
+	Excluded   int            `json:"excluded"`
+	Reasons    map[string]int `json:"reasons"`
+	Errors     map[string]int `json:"errors"`
+	Secrets    int            `json:"secrets"`
+	Bytes      int64          `json:"bytes"`
+	Read       int64          `json:"readBytes"`
+	Duration   int64          `json:"durationMs"`
+	Complete   bool           `json:"complete"`
+}
+
+type job struct {
+	file     *os.File
+	info     os.FileInfo
+	name     string
+	index    int
+	read     int64
+	reason   string
+	findings []scan.Finding
+}
+
+type stream struct {
+	ctx context.Context
+	*io.LimitedReader
+	binary bool
+}
+
+func (s *stream) RemainingBytes() int64 { return s.N }
+
+func (s *stream) Read(p []byte) (int, error) {
+	if err := s.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := s.LimitedReader.Read(p)
+	if bytes.IndexByte(p[:n], 0) >= 0 {
+		s.binary = true
+		return 0, os.ErrInvalid
+	}
+	return n, err
+}
+
+func (j *job) process(ctx context.Context, engine scan.Engine) {
+	defer j.file.Close()
+	input := stream{ctx: ctx, LimitedReader: &io.LimitedReader{R: j.file, N: j.info.Size()}}
+	result, err := engine.ScanSource(&input, j.name)
+	j.read = j.info.Size() - input.N
+	after, statErr := j.file.Stat()
+	switch {
+	case ctx.Err() != nil:
+		j.reason = "cancelled"
+	case input.binary:
+		j.reason = "binary"
+	case err != nil:
+		j.reason = "scan"
+	case statErr != nil || input.N != 0 || !single(after) || after.Size() != j.info.Size() || !after.ModTime().Equal(j.info.ModTime()):
+		j.reason = "changed"
+	default:
+		j.findings = result.Findings
+	}
+}
+
+type walker struct {
+	Options
+	Report
+	ctx       context.Context
+	mount     string
+	remaining int64
+	entries   int
+	jobs      chan *job
+	batch     []*job
+	wg        sync.WaitGroup
+}
+
+func (w *walker) fail(reason string) { w.Errors[reason]++; w.Complete = false }
+func (w *walker) skip(reason string) {
+	w.Excluded++
+	w.Reasons[reason]++
+	switch reason {
+	case "binary", "ignored", "filtered", "special", "symlink", "git":
+	default:
+		w.fail(reason)
+	}
+}
+
+// يدمج المنسق النتائج بترتيب الاكتشاف بعد اكتمال دفعة محدودة.
+func (w *walker) flush() {
+	w.wg.Wait()
+	for _, j := range w.batch {
+		w.Read += j.read
+		if j.reason != "" {
+			w.skip(j.reason)
+			continue
+		}
+		w.Scanned++
+		w.Bytes += j.read
+		for _, f := range j.findings {
+			if len(w.Findings) == scan.MaxFindings {
+				w.fail("findings")
+				break
+			}
+			w.Findings = append(w.Findings, Finding{f, j.index})
+		}
+	}
+	clear(w.batch)
+	w.batch = w.batch[:0]
+}
+
+func (w *walker) load(dir *os.File, base, name string, rules []rule) []rule {
+	f, why := child(dir, name, w.mount)
+	if why == "missing" {
+		return rules
+	}
+	if why != "" {
+		w.fail("config")
+		return rules
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 65536 || info.Size() > w.remaining || info.Size() > w.MaxFile {
+		w.fail("config")
+		return rules
+	}
+	data, err := io.ReadAll(io.LimitReader(f, info.Size()))
+	w.remaining -= int64(len(data))
+	w.Read += int64(len(data))
+	after, statErr := f.Stat()
+	if statErr != nil || !single(after) || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) || err != nil || int64(len(data)) != info.Size() || bytes.IndexByte(data, 0) >= 0 {
+		w.fail("config")
+		return rules
+	}
+	original := rules
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		r, ok := parseRule(base, line)
+		if !ok || len(rules) >= 256 {
+			w.fail("config")
+			return original
+		}
+		rules = append(rules, r)
+	}
+	return rules
+}
+
+func (w *walker) walk(dir *os.File, base string, depth int, rules []rule) bool {
+	if w.ctx.Err() != nil {
+		return false
+	}
+	if w.GitIgnore {
+		rules = w.load(dir, base, ".gitignore", rules)
+	}
+	if depth == 0 {
+		rules = w.load(dir, base, ".codeguardignore", rules)
+	}
+	// حد مستقل لعدد المدخلات يشمل المجلدات الفارغة ولا يتطلب تحميل شجرة كاملة.
+	names, err := dir.Readdirnames(200001 - w.entries)
+	if err != nil && err != io.EOF {
+		w.fail("directory")
+		return true
+	}
+	w.entries += len(names)
+	if w.entries > 200000 {
+		w.fail("entries")
+		return false
+	}
+	slices.Sort(names)
+	for _, part := range names {
+		if w.ctx.Err() != nil {
+			return false
+		}
+		name := part
+		if base != "" {
+			name = base + "/" + part
+		}
+		f, why := child(dir, part, w.mount)
+		var info os.FileInfo
+		if why == "" {
+			info, err = f.Stat()
+			if err != nil {
+				f.Close()
+				why = "access"
+			}
+		}
+		isDir := why == "" && info.IsDir()
+		if !isDir {
+			if w.Discovered >= w.MaxFiles {
+				if why == "" {
+					f.Close()
+				}
+				w.fail("files")
+				return false
+			}
+			w.Discovered++
+			if why != "" {
+				w.skip(why)
+				continue
+			}
+		}
+		reason := ""
+		switch {
+		case part == ".git":
+			reason = "git"
+		case ignored(rules, name, isDir):
+			reason = "ignored"
+		case isDir && depth >= w.MaxDepth:
+			reason = "depth"
+		}
+		for _, p := range w.Exclude {
+			r, _ := parseRule("", p)
+			if r.matches(name, isDir) {
+				reason = "filtered"
+				break
+			}
+		}
+		if isDir {
+			if reason != "" {
+				f.Close()
+				if reason == "depth" {
+					w.fail(reason)
+				}
+				continue
+			}
+			ok := w.walk(f, name, depth+1, rules)
+			f.Close()
+			if !ok {
+				return false
+			}
+			continue
+		}
+		if reason == "" && len(w.Include) > 0 {
+			reason = "filtered"
+			for _, p := range w.Include {
+				r, _ := parseRule("", p)
+				if r.matches(name, false) {
+					reason = ""
+					break
+				}
+			}
+		}
+		if reason == "" {
+			switch {
+			case info.Size() < 0 || info.Size() > w.MaxFile:
+				reason = "size"
+			case info.Size() > w.remaining:
+				reason = "total"
+			}
+		}
+		if reason != "" {
+			f.Close()
+			w.skip(reason)
+			continue
+		}
+		w.remaining -= info.Size()
+		if !w.IncludePath || !scan.SafePath(name) {
+			name = ""
+		}
+		j := &job{file: f, info: info, index: w.Discovered, name: name}
+		w.batch = append(w.batch, j)
+		w.wg.Add(1)
+		w.jobs <- j
+		if len(w.batch) == w.Workers {
+			w.flush()
+		}
+	}
+	return true
+}
+
+// Scan يستعير واصف المجلد ويستهلك موضع القراءة فيه. يجب أن يكون المحرك آمناً للتوازي.
+func Scan(ctx context.Context, root *os.File, engine scan.Engine, o Options) (Report, error) {
+	start := time.Now()
+	if !o.Valid() {
+		return Report{}, errors.New("خيارات غير صالحة")
+	}
+	info, err := root.Stat()
+	if err != nil || !info.IsDir() {
+		return Report{}, errors.New("دليل غير صالح")
+	}
+	id, err := mountID(root)
+	if err != nil {
+		return Report{}, errors.New("تعذّر التحقق من التركيب")
+	}
+	w := walker{Options: o, ctx: ctx, mount: id, remaining: o.MaxTotal, jobs: make(chan *job),
+		Report: Report{Version: "3", Complete: true, Findings: []Finding{}, Reasons: map[string]int{}, Errors: map[string]int{}}}
+	var pool sync.WaitGroup
+	for range o.Workers {
+		pool.Go(func() {
+			for j := range w.jobs {
+				j.process(ctx, engine)
+				w.wg.Done()
+			}
+		})
+	}
+	w.walk(root, "", 0, nil)
+	close(w.jobs)
+	w.flush()
+	pool.Wait()
+	if ctx.Err() != nil {
+		w.fail("cancelled")
+	}
+	w.Secrets = len(w.Findings)
+	w.Duration = time.Since(start).Milliseconds()
+	return w.Report, nil
+}

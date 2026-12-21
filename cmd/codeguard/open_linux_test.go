@@ -26,7 +26,7 @@ func TestFilePolicy(t *testing.T) {
 	check(os.Symlink("src/config", "link"))
 	check(syscall.Mkfifo("pipe", 0600))
 	engine := scan.Lines{detectors.Assignment{}}
-	for _, name := range []string{"pipe", "src", "alias/config", "link", "../config", "/dev/null", "src/../src/config", "a\nb", "C:\\test", "src//config"} {
+	for _, name := range []string{"pipe", "alias/config", "link", "../config", "/dev/null", "src/../src/config", "a\nb", "C:\\test", "src//config"} {
 		var out, diag bytes.Buffer
 		if run([]string{"scan", name}, nil, &out, &diag, engine) != 2 || out.Len() != 0 {
 			t.Fatal("قُبل مسار محظور")
@@ -41,6 +41,10 @@ func TestFilePolicy(t *testing.T) {
 		if run(append(args, "./src/config"), nil, &out, &diag, engine) != 1 || strings.Contains(out.String(), "src/config") != show || strings.Contains(out.String()+diag.String(), "synthetic-canary") {
 			t.Fatal("خطأ في حماية المسار أو القيمة")
 		}
+	}
+	if f, err := openRegular("src"); err == nil {
+		f.Close()
+		t.Fatal("قُبل مجلد كملف عادي")
 	}
 	t.Chdir("/dev")
 	if file, err := openRegular("null"); err == nil {
@@ -72,6 +76,26 @@ func TestSensitivePath(t *testing.T) {
 		var out, diag bytes.Buffer
 		if run([]string{"scan", "--include-path", name}, nil, &out, &diag, engine) != 2 || out.Len() != 0 || strings.Contains(diag.String(), marker) {
 			t.Fatal("تسرّب اسم حساس عند فشل فتح الملف")
+		}
+	}
+}
+
+func TestDirectoryCLI(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if os.Mkdir("src", 0755) != nil || os.WriteFile("src/.env", []byte("password=synthetic-canary"), 0600) != nil {
+		t.Fatal("إعداد الاختبار")
+	}
+	for _, args := range [][]string{{"."}, {"./src"}, {"--workers", "4", "."}, {"--max-file-size", "10MB", "."}, {"--include-path", "."}, {"--explain", "."}} {
+		var out, diag bytes.Buffer
+		code := run(append([]string{"scan"}, args...), nil, &out, &diag, scan.Lines{detectors.Assignment{}})
+		if code != 1 || !strings.Contains(out.String(), `"secrets":1`) || strings.Contains(out.String()+diag.String(), "synthetic-canary") {
+			t.Fatal("تقرير المجلد غير صحيح")
+		}
+	}
+	for _, args := range [][]string{{"--workers", "0", "."}, {"--max-file-size", "999999999999GB", "."}, {"--include", "[", "."}, {"--max-depth", "-1", "."}} {
+		var out, diag bytes.Buffer
+		if run(append([]string{"scan"}, args...), nil, &out, &diag, scan.Lines{detectors.Assignment{}}) != 2 || out.Len() != 0 {
+			t.Fatal("قُبل خيار غير صالح")
 		}
 	}
 }

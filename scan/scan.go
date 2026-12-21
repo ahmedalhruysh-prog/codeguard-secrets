@@ -96,7 +96,12 @@ func (rules Lines) ScanSource(r io.Reader, path string) (Report, error) {
 	}
 	result := Report{Version: "2", Findings: []Finding{}}
 	s := bufio.NewScanner(r)
-	s.Buffer(make([]byte, 32*1024), MaxLine+2)
+	// نبدأ بمخزن صغير للملفات القصيرة دون الاعتماد على الحجم لضبط حد السطر.
+	initial := 32 * 1024
+	if sized, ok := r.(interface{ RemainingBytes() int64 }); ok {
+		initial = int(min(int64(initial), max(int64(256), sized.RemainingBytes())))
+	}
+	s.Buffer(make([]byte, initial), MaxLine+2)
 	for n := 1; s.Scan(); n++ {
 		line := s.Bytes()
 		if len(line) > MaxLine {

@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "تقرير فحص مجلد CodeGuard، الإصدار الثالث",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "findings",
+    "discovered",
+    "scanned",
+    "excluded",
+    "secrets",
+    "bytes",
+    "readBytes",
+    "durationMs",
+    "complete",
+    "reasons",
+    "errors"
+  ],
+  "properties": {
+    "version": {
+      "const": "3"
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "line",
+          "path",
+          "severity",
+          "confidence",
+          "fingerprint",
+          "file"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*?/\\.{1,2}(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*(?![\\s\\S])"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "maxLength": 64
+          },
+          "file": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      }
+    },
+    "discovered": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scanned": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "secrets": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "readBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "reasons": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "missing",
+          "unsafe",
+          "access",
+          "special",
+          "symlink",
+          "hardlink",
+          "mount",
+          "changed",
+          "size",
+          "total",
+          "git",
+          "ignored",
+          "filtered",
+          "scan",
+          "binary",
+          "cancelled"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "errors": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "missing",
+          "unsafe",
+          "access",
+          "hardlink",
+          "mount",
+          "changed",
+          "size",
+          "total",
+          "scan",
+          "cancelled",
+          "findings",
+          "config",
+          "entries",
+          "directory",
+          "files",
+          "depth"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -46,4 +47,19 @@ for key, value in [
 ]:
     check(not valid(dict(finding, **{key: value})))
 check(not current.is_valid(dict(report, extra=True)))
-print("نجح التحقق من المخططين وحالات القبول والرفض")
+
+tree = validator(3)
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    (root / ".env").write_bytes(b"password=synthetic-canary")
+    (root / "binary").write_bytes(b"\0")
+    for expected, options in [(1, []), (2, ["--max-files", "1"])]:
+        result = subprocess.run([str(Path(sys.argv[1]).resolve()), "scan", *options, "."],
+                                cwd=root, capture_output=True, timeout=15)
+        check(result.returncode == expected and b"synthetic-canary" not in result.stdout + result.stderr)
+        report = json.loads(result.stdout)
+        check(tree.is_valid(report) and report["complete"] == (expected == 1))
+        check(report["secrets"] == 1 and report["findings"][0]["file"] == 1)
+        check(not tree.is_valid(dict(report, errors={"private": 1})))
+        check(not tree.is_valid(dict(report, extra=True)))
+print("نجح التحقق من المخططات الثلاثة وحالات القبول والرفض")
