@@ -25,3 +25,10 @@ func BenchmarkAssignment(b *testing.B) {
 		Assignment{}.Match(line)
 	}
 }
+
+func TestAssignmentMetadata(t *testing.T) {
+	rule := Assignment{}
+	if rule.ID() != "credential-assignment" || rule.Severity() != "high" || rule.Confidence() != "medium" {
+		t.Fatal("تغيرت خصائص قاعدة بيانات الاعتماد")
+	}
+}

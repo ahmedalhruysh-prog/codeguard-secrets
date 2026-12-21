@@ -16,3 +16,6 @@ var assignment = regexp.MustCompile(`(?i)\b(?:api[_-]?key|access[_-]?token|passw
 func (Assignment) Match(line []byte) bool {
 	return (bytes.IndexByte(line, '=') >= 0 || bytes.IndexByte(line, ':') >= 0) && assignment.Match(line)
 }
+
+func (Assignment) Severity() string   { return "high" }
+func (Assignment) Confidence() string { return "medium" }

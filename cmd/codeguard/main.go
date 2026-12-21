@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = "طريقة الاستخدام: codeguard scan [--explain] [FILE|-] | version | help"
+const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [FILE|-] | version | help"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, scan.Lines{detectors.Assignment{}}))
@@ -23,7 +24,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			fmt.Fprintln(out, usage)
 			return 0
 		case "version", "--version":
-			fmt.Fprintln(out, "codeguard 0.1.0")
+			fmt.Fprintln(out, "codeguard 0.2.0")
 			return 0
 		}
 	}
@@ -32,16 +33,34 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		return 2
 	}
 	args = args[1:]
-	explain := len(args) > 0 && args[0] == "--explain"
-	if explain {
+	var explain, includePath bool
+	for len(args) > 0 {
+		switch args[0] {
+		case "--explain":
+			explain = true
+		case "--include-path":
+			includePath = true
+		default:
+			goto parsed
+		}
 		args = args[1:]
 	}
+parsed:
+	var path string
 	if len(args) > 1 {
 		fmt.Fprintln(diag, usage)
 		return 2
 	}
 	if len(args) == 1 && args[0] != "-" {
-		f, err := os.Open(args[0])
+		name := strings.TrimPrefix(args[0], "./")
+		if !scan.SafePath(name) {
+			fmt.Fprintln(diag, "مسار غير مسموح")
+			return 2
+		}
+		if includePath {
+			path = name
+		}
+		f, err := openRegular(name)
 		if err != nil {
 			fmt.Fprintln(diag, "تعذّر فتح المدخلات")
 			return 2
@@ -49,7 +68,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		defer f.Close()
 		in = f
 	}
-	report, err := engine.Scan(in)
+	report, err := engine.ScanSource(in, path)
 	if err != nil {
 		fmt.Fprintln(diag, "تعذّر الفحص بسبب خطأ في القراءة أو تجاوز حدود الفحص")
 		return 2

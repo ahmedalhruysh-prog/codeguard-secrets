@@ -21,8 +21,8 @@ func TestCLI(t *testing.T) {
 		code  int
 		want  string
 	}{
-		{"clean", []string{"scan"}, strings.NewReader("hello"), 0, `{"version":"1","findings":[]}`},
-		{"match", []string{"scan", "-"}, strings.NewReader("hello\r\npassword=" + marker), 1, `{"version":"1","findings":[{"rule":"credential-assignment","line":2}]}`},
+		{"clean", []string{"scan"}, strings.NewReader("hello"), 0, `{"version":"2","findings":[]}`},
+		{"match", []string{"scan", "-"}, strings.NewReader("hello\r\npassword=" + marker), 1, `{"version":"2","findings":[{"path":null,"severity":"high","confidence":"medium","fingerprint":"742560e0cc0875eadbe4dae30ed4448fabaa24964f22d8744d26034f7109b8e1","rule":"credential-assignment","line":2}]}`},
 		{"path", []string{"scan", marker + "/missing"}, nil, 2, ""},
 		{"usage", []string{marker}, nil, 2, ""},
 		{"read", []string{"scan"}, io.MultiReader(strings.NewReader("password="+marker+"\n"), iotest.ErrReader(errors.New(marker))), 2, ""},
@@ -53,5 +53,37 @@ func TestArabicReport(t *testing.T) {
 		if got != code || !bytes.Equal(plain.Bytes(), report.Bytes()) || !strings.Contains(diag.String(), want) || strings.Contains(diag.String()+report.String(), "synthetic-canary") {
 			t.Fatal("فشل التحقق من الشرح العربي أو توافق التقرير")
 		}
+	}
+}
+
+func FuzzNoLeak(f *testing.F) {
+	f.Add([]byte("hello"))
+	f.Add([]byte{0, 255, 13, 10})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		if len(data) > 65536 {
+			t.Skip()
+		}
+		var out, diag bytes.Buffer
+		const marker = "SYNTHETIC_PRIVATE_MARKER"
+		input := io.MultiReader(strings.NewReader("password="+marker+"\n"), bytes.NewReader(data))
+		code := run([]string{"scan", "--explain"}, input, &out, &diag, scan.Lines{detectors.Assignment{}})
+		if code != 1 && code != 2 || code == 2 && out.Len() != 0 || strings.Contains(out.String()+diag.String(), marker) {
+			t.Fatal("إخفاق في حجب البيانات أو رمز الخروج")
+		}
+	})
+}
+
+func TestFingerprintIndependence(t *testing.T) {
+	engine := scan.Lines{detectors.Assignment{}}
+	get := func(path, input string) string {
+		report, err := engine.ScanSource(strings.NewReader(input), path)
+		if err != nil || len(report.Findings) != 1 {
+			t.Fatal("تعذّر اختبار البصمة")
+		}
+		return report.Findings[0].Fingerprint
+	}
+	fp := get("a", "password=11111111")
+	if fp != get("a", "password=22222222") || fp == get("b", "password=11111111") || fp == get("a", "\npassword=11111111") {
+		t.Fatal("البصمة لا تتبع الموضع وحده")
 	}
 }

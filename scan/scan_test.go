@@ -30,3 +30,22 @@ func TestLimits(t *testing.T) {
 		}
 	}
 }
+
+func (always) Severity() string   { return "high" }
+func (always) Confidence() string { return "medium" }
+
+func FuzzSafePath(f *testing.F) {
+	for _, name := range []string{"src/a.go", "../a", "/abs", "a/./b", "a\\b", "a//b"} {
+		f.Add(name)
+	}
+	f.Fuzz(func(t *testing.T, name string) {
+		if !SafePath(name) {
+			return
+		}
+		for part := range strings.SplitSeq(name, "/") {
+			if part == "" || part == "." || part == ".." || strings.ContainsAny(part, "\\:\x00\r\n") {
+				t.Fatal("مسار غير آمن")
+			}
+		}
+	})
+}

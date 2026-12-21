@@ -3,19 +3,33 @@
   "title": "تقرير فحص CodeGuard، الإصدار الأول",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "findings"],
+  "required": [
+    "version",
+    "findings"
+  ],
   "properties": {
-    "version": {"const": "1"},
+    "version": {
+      "const": "1"
+    },
     "findings": {
       "type": "array",
       "maxItems": 10000,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["rule", "line"],
+        "required": [
+          "rule",
+          "line"
+        ],
         "properties": {
-          "rule": {"const": "credential-assignment"},
-          "line": {"type": "integer", "minimum": 1}
+          "rule": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
     }
