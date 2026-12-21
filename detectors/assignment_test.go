@@ -12,7 +12,7 @@ func TestAssignment(t *testing.T) {
 		"notpassword=example123":    false,
 	} {
 		if (Assignment{}).Match([]byte(line)) != want {
-			t.Error("unexpected assignment classification")
+			t.Error("تصنيف غير متوقع للإسناد")
 		}
 	}
 }

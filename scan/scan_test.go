@@ -23,10 +23,10 @@ func TestLimits(t *testing.T) {
 		r, err := (Lines{always{}}).Scan(strings.NewReader(tc.input))
 		if tc.want < 0 {
 			if err == nil || len(r.Findings) != 0 {
-				t.Fatal("expected failure without partial report")
+				t.Fatal("كان المتوقع فشل الفحص دون تقرير جزئي")
 			}
 		} else if err != nil || len(r.Findings) != tc.want {
-			t.Fatal("unexpected boundary behavior")
+			t.Fatal("نتيجة غير متوقعة عند حدود الفحص")
 		}
 	}
 }

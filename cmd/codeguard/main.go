@@ -10,7 +10,7 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = "Usage: codeguard scan [FILE|-] | version | help"
+const usage = "طريقة الاستخدام: codeguard scan [--explain] [FILE|-] | version | help"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, scan.Lines{detectors.Assignment{}}))
@@ -27,14 +27,23 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			return 0
 		}
 	}
-	if len(args) < 1 || len(args) > 2 || args[0] != "scan" {
+	if len(args) == 0 || args[0] != "scan" {
 		fmt.Fprintln(diag, usage)
 		return 2
 	}
-	if len(args) == 2 && args[1] != "-" {
-		f, err := os.Open(args[1])
+	args = args[1:]
+	explain := len(args) > 0 && args[0] == "--explain"
+	if explain {
+		args = args[1:]
+	}
+	if len(args) > 1 {
+		fmt.Fprintln(diag, usage)
+		return 2
+	}
+	if len(args) == 1 && args[0] != "-" {
+		f, err := os.Open(args[0])
 		if err != nil {
-			fmt.Fprintln(diag, "cannot open input")
+			fmt.Fprintln(diag, "تعذّر فتح المدخلات")
 			return 2
 		}
 		defer f.Close()
@@ -42,12 +51,17 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 	}
 	report, err := engine.Scan(in)
 	if err != nil {
-		fmt.Fprintln(diag, "scan failed: read error or limit exceeded")
+		fmt.Fprintln(diag, "تعذّر الفحص بسبب خطأ في القراءة أو تجاوز حدود الفحص")
 		return 2
 	}
 	if json.NewEncoder(out).Encode(report) != nil {
-		fmt.Fprintln(diag, "report write failed")
+		fmt.Fprintln(diag, "تعذّرت كتابة التقرير")
 		return 2
+	}
+	if explain {
+		if err := explainArabic(diag, report); err != nil {
+			return 2
+		}
 	}
 	if len(report.Findings) > 0 {
 		return 1

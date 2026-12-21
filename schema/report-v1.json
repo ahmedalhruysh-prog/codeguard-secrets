@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "CodeGuard scan report v1",
+  "title": "تقرير فحص CodeGuard، الإصدار الأول",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "findings"],

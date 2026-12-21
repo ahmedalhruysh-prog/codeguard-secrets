@@ -3,7 +3,7 @@ build:
 	go build -trimpath -o bin/codeguard ./cmd/codeguard
 lint:
 	go vet ./...
-	@files=$$(gofmt -l cmd detectors scan) && test -z "$$files" || { echo "Check Go formatting"; exit 1; }
+	@files=$$(gofmt -l cmd detectors scan) && test -z "$$files" || { echo "تحقق من تنسيق شيفرة Go"; exit 1; }
 test:
 	go test -race ./...
 docker:

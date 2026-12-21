@@ -1,74 +1,58 @@
 # CodeGuard Secrets
 
-CodeGuard is a standalone Go scanner for source files and CI streams. It uses
-only the Go standard library and performs no network lookups. The initial
-release scans one input per invocation.
+محرك مستقل بلغة Go لفحص ملفات الشيفرة وتدفقات البيانات في أنظمة التكامل المستمر. يعتمد على مكتبة Go القياسية وحدها ويعمل محلياً دون استعلامات شبكية. يفحص كل استدعاء ملفاً واحداً أو الإدخال القياسي.
 
-## Quick start
+## البدء
 
-Use Go 1.26 and Make. Race tests also require a supported platform with cgo
-and a C compiler.
+يتطلب البناء Go 1.26 وأداة Make. تحتاج اختبارات تسابق البيانات إلى منصة تدعم cgo ومترجم C.
 
 ```sh
 make build
 bin/codeguard version
 bin/codeguard scan go.mod
-printf '%s\n' 'password=synthetic-example' | bin/codeguard scan -
+printf '%s\n' 'password=synthetic-example' | bin/codeguard scan --explain -
 ```
 
-The last command intentionally exits with status 1 and emits this JSON object.
+يستخدم المثال الأخير قيمة اصطناعية ويخرج بالرمز `1`. يرسل البرنامج إلى `stdout` تقريراً مطابقاً [لمخطط الإصدار الأول](schema/report-v1.json).
 
 ```json
 {"version":"1","findings":[{"rule":"credential-assignment","line":1}]}
 ```
 
-Use `codeguard scan [FILE|-]`. Omitting the file reads standard input.
-Use `help` for usage. Run the compiled binary in CI to preserve exit codes.
+يضيف الخيار `--explain` إلى `stderr` شرحاً عربياً يحدد رقم السطر ويصف الخطر المحتمل ويقترح المعالجة. عند تأكيد انكشاف بيانات اعتماد، ألغِها واستبدلها واحفظ البديل في مدير أسرار وراجع سجلات الوصول. لا تنسخ القيمة إلى تقارير المراجعة.
 
-| Exit | Meaning |
-| --- | --- |
-| 0 | Successful scan with no findings, or successful help/version |
-| 1 | Scan completed with findings |
-| 2 | Invalid invocation, input error, scan limit, or report write failure |
+## واجهة الأوامر
 
-Consume stdout only for completed scans. Diagnostics go to stderr. The
-[v1 schema](schema/report-v1.json) permits only a version, static rule IDs
-and one-based line numbers. Keep file associations in the caller. Never pass
-credentials as arguments or enable shell tracing around sensitive input.
+استخدم `codeguard scan [--explain] [FILE|-]`. يقرأ البرنامج من الإدخال القياسي عند حذف اسم الملف أو تمرير `-`. استخدم `help` للمساعدة. شغّل الملف التنفيذي مباشرة في أنظمة التكامل المستمر للحفاظ على رموز الخروج.
 
-## Scope and design
+| الرمز | المعنى |
+|---|---|
+| 0 | اكتمل الفحص دون نتائج، أو نجح عرض المساعدة أو الإصدار |
+| 1 | اكتمل الفحص مع نتائج محتملة |
+| 2 | خطأ في الاستدعاء أو القراءة أو الكتابة أو تجاوز حدود الفحص |
 
-- `cmd/codeguard` handles input, JSON encoding and exit status. It discards
-  underlying error details because they may contain paths or input.
-- `scan.Engine` accepts an io.Reader. The Lines implementation borrows a
-  reusable line buffer and emits one finding per matching rule per line in
-  registration order. It rejects lines over 1 MiB and scans exceeding 10,000
-  findings before writing any report. Memory scales with the longest line
-  and number of findings within those bounds.
-- `detectors.Assignment` uses a precompiled Go regular expression for common
-  password, secret, client secret, API key and access token assignments.
-  It requires at least eight consecutive supported value characters.
-  This heuristic can flag examples and miss short, multiline, encoded or
-  provider-specific credentials. A clean scan cannot prove absence of secrets.
-- To extend detection, implement scan.Detector with a constant ID and a
-  stateless Match method. Never log or retain input. Register the rule in
-  the CLI, add positive and negative tests, and update the schema version
-  when changing the accepted report contract.
+اعتمد تقرير الفحص فقط عند الخروج بالرمز `0` أو `1`. افصل قناتي الإخراج عند تحليل JSON. تبدأ أرقام الأسطر من واحد. يتولى المستدعي ربط التقرير بملفه. لا تمرّر الأسرار في وسائط الأوامر ولا تفعّل تتبع أوامر الصدفة عند معالجة مدخلات حساسة.
 
-Directory traversal, Git history and credential verification are outside
-this release. Supply trusted file paths or pipe content through stdin.
+## التصميم والحدود
 
-## Development and containers
+- تدير حزمة `cmd/codeguard` الإدخال والترميز ورموز الخروج. تحجب تفاصيل الأخطاء التي قد تتضمن مسارات أو قيماً حساسة.
+- تستقبل واجهة `scan.Engine` قارئاً من نوع `io.Reader`. يعيد `Lines` استخدام ذاكرة السطر ويسجّل نتيجة واحدة لكل قاعدة مطابقة في السطر بترتيب التسجيل. يوقف الفحص قبل كتابة التقرير إذا تجاوز طول السطر 1 ميبيبايت أو تجاوز عدد النتائج 10,000. تتناسب الذاكرة مع أطول سطر وعدد النتائج ضمن هذين الحدين.
+- يستخدم `detectors.Assignment` تعبيراً نمطياً مترجماً مسبقاً لاكتشاف إسناد كلمات المرور والأسرار ومفاتيح الواجهات ورموز الوصول. يتطلب ثمانية محارف متتالية على الأقل من المجموعة المدعومة. قد يلتقط أمثلة وهمية أو يفوّت أسراراً قصيرة أو مرمّزة أو متعددة الأسطر أو خاصة بمزوّد معين. غياب النتائج لا يضمن خلو المدخلات من الأسرار.
+- لإضافة قاعدة، نفّذ `scan.Detector` بمعرّف ثابت ودالة `Match` لا تحتفظ بحالة أو مدخلات. سجّل القاعدة في واجهة الأوامر وأضف شرحها واختباراتها الإيجابية والسلبية. راجع إصدار المخطط عند تغيير القيم المقبولة.
+- لا يشمل هذا الإصدار اجتياز المجلدات أو فحص سجل Git أو التحقق من صلاحية بيانات الاعتماد. استخدم مسارات موثوقة أو مرّر المحتوى عبر الإدخال القياسي.
+
+## التطوير والحاويات
 
 ```sh
-make lint                 # go vet and gofmt
-make test                 # race-enabled unit tests
+make lint
+make test
 go test -bench=. -benchmem ./detectors
-make docker               # build and smoke-test the image
+make docker
 docker run --rm -i --network none --read-only --cap-drop ALL codeguard:local scan - < go.mod
 ```
 
-The Docker build uses a digest-pinned Go builder and copies a static binary
-into a scratch image running as UID/GID 65532. Refresh the builder digest
-when upgrading Go. GitHub Actions runs the build, lint, test and container
-checks on pushes and pull requests without publishing images.
+تتحقق الأوامر من التنسيق باستخدام `gofmt` والتحليل الساكن باستخدام `go vet`، وتشغّل اختبارات تسابق البيانات وقياس أداء الكاشف وبناء الحاوية واختبار تشغيلها.
+
+يثبّت البناء صورة Go ببصمتها وينسخ ملفاً تنفيذياً ثابت الربط إلى صورة `scratch` تعمل بالمستخدم والمجموعة `65532:65532`. حدّث البصمة عند ترقية Go. تنفّذ GitHub Actions فحوص البناء والاختبارات والتنسيق والحاوية عند الدفع وطلبات السحب دون نشر الصور.
+
+تحدّد [سياسة اللغة](AGENTS.md) النصوص العربية والمعرّفات الثابتة. يمكن إضافة لغة أخرى مستقبلاً عبر طبقة الشرح دون تغيير بنية التقرير. لا يتوفر اختيار الإنجليزية حالياً.

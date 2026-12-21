@@ -1,4 +1,4 @@
-// Package detectors implements local detection rules.
+// تضم حزمة detectors قواعد الكشف المحلية.
 package detectors
 
 import (
@@ -6,7 +6,7 @@ import (
 	"regexp"
 )
 
-// Assignment detects literal credentials in common configuration formats.
+// يكشف Assignment بيانات الاعتماد المكتوبة مباشرة في إعدادات شائعة.
 type Assignment struct{}
 
 func (Assignment) ID() string { return "credential-assignment" }
