@@ -17,6 +17,11 @@ schema: build
 
 FUZZTIME ?= 5s
 fuzz:
+	go test ./detectors -run='^$$' -fuzz='^FuzzAdvanced$$' -fuzztime=$(FUZZTIME)
 	go test ./discovery -run='^$$' -fuzz='^FuzzPatterns$$' -fuzztime=$(FUZZTIME)
 	go test ./cmd/codeguard -run='^$$' -fuzz='^FuzzNoLeak$$' -fuzztime=$(FUZZTIME)
 	go test ./scan -run='^$$' -fuzz='^FuzzSafePath$$' -fuzztime=$(FUZZTIME)
+
+.PHONY: quality
+quality: build
+	python3 scripts/quality.py

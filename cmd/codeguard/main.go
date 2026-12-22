@@ -21,7 +21,7 @@ import (
 const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, scan.Lines{detectors.Assignment{}}))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
 }
 
 func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) int {
@@ -31,7 +31,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			fmt.Fprintln(out, usage)
 			return 0
 		case "version", "--version":
-			fmt.Fprintln(out, "codeguard 0.3.0")
+			fmt.Fprintln(out, "codeguard 0.4.0")
 			return 0
 		}
 	}

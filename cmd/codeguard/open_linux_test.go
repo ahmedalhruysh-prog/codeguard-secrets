@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"os"
@@ -179,6 +180,33 @@ func TestUntrustedProject(t *testing.T) {
 		code := run(args, nil, &out, &diag, scan.Lines{detectors.Assignment{}})
 		if code != min(i, 1) || strings.Contains(out.String(), "الإعدادات") {
 			t.Fatal("إخفاق تعطيل الاستبعاد أو حماية الاسم")
+		}
+	}
+}
+
+func TestAdvancedTree(t *testing.T) {
+	t.Chdir(t.TempDir())
+	plain := "glpat-" + strings.Repeat("h3J7", 5)
+	encoded := base64.StdEncoding.EncodeToString([]byte(plain))
+	for name, value := range map[string]string{"إعدادات.py": "token=" + plain, "sample.js": "const data = '" + encoded + "'"} {
+		if os.WriteFile(name, []byte(value), 0600) != nil {
+			t.Fatal("فشل إعداد العينة")
+		}
+	}
+	var out, diag bytes.Buffer
+	code := run([]string{"scan", "--explain", "--include-path", "."}, nil, &out, &diag, detectors.Default())
+	var r discovery.Report
+	if code != 1 || json.Unmarshal(out.Bytes(), &r) != nil || !r.Complete || r.Secrets != 2 || r.Findings[0].File == r.Findings[1].File {
+		t.Fatal("إخفاق التكامل")
+	}
+	for _, hit := range r.Findings {
+		if hit.Rule != "gitlab-token" {
+			t.Fatal("تصنيف خاطئ")
+		}
+	}
+	for _, v := range []string{plain, encoded, "إعدادات.py"} {
+		if strings.Contains(out.String()+diag.String(), v) {
+			t.Fatal("تسريب بيانات")
 		}
 	}
 }
