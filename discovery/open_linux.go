@@ -108,3 +108,10 @@ func Open(name string) (*os.File, error) {
 	}
 	return dir, nil
 }
+
+// نتحقق من زمن تغيّر الحالة أيضاً لكشف الكتابة بالحجم نفسه حتى عند استعادة زمن التعديل.
+func Unchanged(f *os.File, before os.FileInfo) bool {
+	after, err := f.Stat()
+	return err == nil && single(after) && os.SameFile(before, after) && before.Size() == after.Size() &&
+		before.ModTime().Equal(after.ModTime()) && before.Sys().(*syscall.Stat_t).Ctim == after.Sys().(*syscall.Stat_t).Ctim
+}

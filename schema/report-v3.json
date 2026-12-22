@@ -94,7 +94,8 @@
     },
     "secrets": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 10000
     },
     "bytes": {
       "type": "integer",
@@ -163,6 +164,27 @@
       "additionalProperties": {
         "type": "integer",
         "minimum": 1
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "complete": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "errors": {
+        "maxProperties": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "errors": {
+        "minProperties": 1
       }
     }
   }

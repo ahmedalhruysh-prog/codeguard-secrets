@@ -2,13 +2,17 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/discovery"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
@@ -96,6 +100,85 @@ func TestDirectoryCLI(t *testing.T) {
 		var out, diag bytes.Buffer
 		if run(append([]string{"scan"}, args...), nil, &out, &diag, scan.Lines{detectors.Assignment{}}) != 2 || out.Len() != 0 {
 			t.Fatal("قُبل خيار غير صالح")
+		}
+	}
+}
+
+// يُحدِث الاختبار الكتابة بين قراءتين فعليتين دون سباق توقيت مع عامل الفحص.
+type modifyingEngine struct {
+	update func()
+}
+
+func (m modifyingEngine) ScanSource(r io.Reader, path string) (scan.Report, error) {
+	first := make([]byte, 1)
+	if _, err := io.ReadFull(r, first); err != nil {
+		return scan.Report{}, err
+	}
+	m.update()
+	return (scan.Lines{detectors.Assignment{}}).ScanSource(io.MultiReader(bytes.NewReader(first), r), path)
+}
+
+func TestConcurrentChange(t *testing.T) {
+	for _, target := range []string{"ملف الإعدادات.py", "."} {
+		for _, mode := range []string{"growth", "shrink", "rewrite"} {
+			t.Run(mode, func(t *testing.T) {
+				t.Chdir(t.TempDir())
+				const file = "ملف الإعدادات.py"
+				const original = "password=synthetic-canary"
+				if os.WriteFile(file, []byte(original), 0600) != nil {
+					t.Fatal("تجهيز عينة")
+				}
+				info, err := os.Stat(file)
+				if err != nil {
+					t.Fatal("تجهيز بيانات الملف")
+				}
+				var writeErr error
+				engine := modifyingEngine{update: func() {
+					data := original
+					switch mode {
+					case "growth":
+						data += "more"
+					case "shrink":
+						data = "short"
+					case "rewrite":
+						time.Sleep(20 * time.Millisecond)
+						data = strings.Replace(original, "canary", "sample", 1)
+					}
+					writeErr = os.WriteFile(file, []byte(data), 0600)
+					if writeErr == nil && mode == "rewrite" {
+						writeErr = os.Chtimes(file, info.ModTime(), info.ModTime())
+					}
+				}}
+				var out, diag bytes.Buffer
+				code := run([]string{"scan", "--include-path", target}, nil, &out, &diag, engine)
+				if code != 2 || writeErr != nil || strings.Contains(out.String()+diag.String(), file) {
+					t.Fatal("لم يُرفض التغيير بأمان")
+				}
+				if target == "." {
+					var r discovery.Report
+					if json.Unmarshal(out.Bytes(), &r) != nil || r.Complete || r.Errors["changed"] != 1 || len(r.Findings) != 0 {
+						t.Fatal("اعتُمد ملف متغيّر")
+					}
+				} else if out.Len() != 0 {
+					t.Fatal("نُشر تقرير ملف غير مستقر")
+				}
+			})
+		}
+	}
+}
+
+func TestUntrustedProject(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for name, content := range map[string]string{".codeguardignore": "*\n", ".gitignore": "*\n", "ملف الإعدادات.js": "password=synthetic-canary"} {
+		if os.WriteFile(name, []byte(content), 0600) != nil {
+			t.Fatal("تعذّر إعداد المشروع")
+		}
+	}
+	for i, args := range [][]string{{"scan", "."}, {"scan", "--no-codeguardignore", "."}, {"scan", "--include-path", "ملف الإعدادات.js"}} {
+		var out, diag bytes.Buffer
+		code := run(args, nil, &out, &diag, scan.Lines{detectors.Assignment{}})
+		if code != min(i, 1) || strings.Contains(out.String(), "الإعدادات") {
+			t.Fatal("إخفاق تعطيل الاستبعاد أو حماية الاسم")
 		}
 	}
 }

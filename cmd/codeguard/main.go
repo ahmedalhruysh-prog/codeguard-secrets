@@ -6,17 +6,19 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/discovery"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [FILE|DIR|-] | version | help"
+const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, scan.Lines{detectors.Assignment{}}))
@@ -43,6 +45,8 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 	flags.SetOutput(io.Discard)
 	explain := flags.Bool("explain", false, "")
 	flags.BoolVar(&o.IncludePath, "include-path", false, "")
+	flags.BoolVar(&o.NoCodeguardIgnore, "no-codeguardignore", false, "")
+	flags.IntVar(&o.MaxFindings, "max-findings", o.MaxFindings, "")
 	flags.BoolVar(&o.GitIgnore, "gitignore", false, "")
 	flags.IntVar(&o.Workers, "workers", o.Workers, "")
 	flags.IntVar(&o.MaxFiles, "max-files", o.MaxFiles, "")
@@ -56,12 +60,13 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		return 2
 	}
 	var path string
+	var verify func() bool
 	if flags.NArg() == 1 && flags.Arg(0) != "-" {
 		name := strings.TrimSuffix(flags.Arg(0), "/")
 		if name != "." {
 			name = strings.TrimPrefix(name, "./")
 		}
-		if name != "." && !scan.SafePath(name) {
+		if !fs.ValidPath(name) || len(name) > 4096 || strings.ContainsAny(name, "\\:") || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 			fmt.Fprintln(diag, "مسار غير مسموح")
 			return 2
 		}
@@ -94,13 +99,15 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			fmt.Fprintln(diag, "تجاوز الملف الحد المسموح")
 			return 2
 		}
-		if o.IncludePath {
+		if o.IncludePath && scan.SafePath(name) {
 			path = name
 		}
-		in = io.LimitReader(f, info.Size())
+		input := &io.LimitedReader{R: f, N: info.Size()}
+		in = input
+		verify = func() bool { return input.N == 0 && discovery.Unchanged(f, info) }
 	}
 	report, err := engine.ScanSource(in, path)
-	if err != nil {
+	if err != nil || len(report.Findings) > o.MaxFindings || verify != nil && !verify() {
 		fmt.Fprintln(diag, "تعذّر الفحص بسبب خطأ في القراءة أو تجاوز حدود الفحص")
 		return 2
 	}

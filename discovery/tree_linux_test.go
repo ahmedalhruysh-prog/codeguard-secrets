@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -202,5 +203,72 @@ func TestPartialScan(t *testing.T) {
 	r := execute(t, context.Background(), Defaults())
 	if r.Complete || r.Errors["config"] != 1 || r.Errors["scan"] != 1 || r.Secrets != 1 {
 		t.Fatal("لم يُحفظ الجزء السليم من التقرير")
+	}
+}
+
+func TestPrivateFileIndex(t *testing.T) {
+	t.Chdir(t.TempDir())
+	paths := []string{"خدمة بايثون/إعدادات التطبيق.py", "日本語/main file.go", "web app/файл.js", "مجلد/.env"}
+	for i, path := range paths {
+		put(t, path, strings.Repeat("\n", i)+positive+positive)
+	}
+	for _, workers := range []int{1, 4, 32} {
+		ids := map[int]string{}
+		o := Defaults()
+		o.Workers = workers
+		o.IncludePath = true
+		o.OnFile = func(id int, path string) {
+			if _, ok := ids[id]; ok {
+				t.Fatal("تكرر معرّف ملف")
+			}
+			ids[id] = path
+		}
+		r := execute(t, context.Background(), o)
+		if len(ids) != len(paths) || r.Secrets != 2*len(paths) || !r.Complete {
+			t.Fatal("فقد الربط بالملفات")
+		}
+		seen := map[string]int{}
+		for _, hit := range r.Findings {
+			name, exists := ids[hit.File]
+			i := slices.Index(paths, name)
+			if !exists || i < 0 || hit.Line != i+1+seen[name] || hit.Path != nil {
+				t.Fatal("ربط خاطئ أو كشف مسار")
+			}
+			seen[name]++
+		}
+		if len(seen) != len(paths) {
+			t.Fatal("لم تتميز الملفات")
+		}
+	}
+}
+
+func TestGlobalLimit(t *testing.T) {
+	t.Chdir(t.TempDir())
+	put(t, "a", strings.Repeat(positive, 6000))
+	put(t, "b", strings.Repeat(positive, 6000))
+	put(t, "c", strings.Repeat(positive, 12000))
+	var baseline Report
+	for _, n := range []int{1, 4, 32} {
+		o := Defaults()
+		o.Workers = n
+		r := execute(t, context.Background(), o)
+		if r.Complete || r.Errors["findings"] == 0 || r.Secrets != scan.MaxFindings || r.Findings[9999].Line != 4000 || r.Findings[9999].File != 2 {
+			t.Fatal("إخفاق الحد الإجمالي")
+		}
+		if n == 1 {
+			baseline = r
+		} else if !reflect.DeepEqual(r, baseline) {
+			t.Fatal("تأثرت النتائج بالتوازي")
+		}
+	}
+	o := Defaults()
+	o.MaxFindings = 6000
+	o.Include = []string{"a"}
+	if r := execute(t, context.Background(), o); !r.Complete || r.Secrets != 6000 {
+		t.Fatal("فحص غير مكتمل عند مساواة الحد")
+	}
+	o.Include = []string{"c"}
+	if r := execute(t, context.Background(), o); r.Complete || r.Secrets != 6000 {
+		t.Fatal("فُقدت نتائج الملف الكثيف")
 	}
 }

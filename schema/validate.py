@@ -62,4 +62,17 @@ with tempfile.TemporaryDirectory() as directory:
         check(report["secrets"] == 1 and report["findings"][0]["file"] == 1)
         check(not tree.is_valid(dict(report, errors={"private": 1})))
         check(not tree.is_valid(dict(report, extra=True)))
+    (root / "مجلد تجريبي").mkdir()
+    (root / "مجلد تجريبي" / "برنامج تجريبي.py").write_bytes(b"password=synthetic-canary")
+    for option, value, reason in [
+        ("--max-file-size", "1", "size"), ("--max-total-size", "1", "total"),
+        ("--max-files", "1", "files"), ("--max-depth", "0", "depth"),
+        ("--max-findings", "1", "findings"),
+    ]:
+        result = subprocess.run([str(Path(sys.argv[1]).resolve()), "scan", option, value, "."],
+                                cwd=root, capture_output=True, timeout=15)
+        report = json.loads(result.stdout)
+        check(result.returncode == 2 and tree.is_valid(report))
+        check(not report["complete"] and report["errors"].get(reason, 0) > 0)
+        check(not tree.is_valid(dict(report, complete=True)))
 print("نجح التحقق من المخططات الثلاثة وحالات القبول والرفض")

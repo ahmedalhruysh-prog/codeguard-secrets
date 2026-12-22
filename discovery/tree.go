@@ -16,6 +16,10 @@ import (
 )
 
 type Options struct {
+	// اختيارياً يربط التطبيق الموثوق رقم الملف بمساره في ذاكرته الخاصة فقط.
+	OnFile                      func(int, string) `json:"-"`
+	NoCodeguardIgnore           bool
+	MaxFindings                 int
 	Workers, MaxFiles, MaxDepth int
 	MaxFile, MaxTotal           int64
 	GitIgnore, IncludePath      bool
@@ -23,11 +27,11 @@ type Options struct {
 }
 
 func Defaults() Options {
-	return Options{Workers: 4, MaxFiles: 10000, MaxDepth: 32, MaxFile: 10_000_000, MaxTotal: 1_000_000_000}
+	return Options{MaxFindings: scan.MaxFindings, Workers: 4, MaxFiles: 10000, MaxDepth: 32, MaxFile: 10_000_000, MaxTotal: 1_000_000_000}
 }
 
 func (o Options) Valid() bool {
-	if o.Workers < 1 || o.Workers > 32 || o.MaxFiles < 1 || o.MaxFiles > 100000 || o.MaxDepth < 0 || o.MaxDepth > 64 || o.MaxFile <= 0 || o.MaxTotal <= 0 || len(o.Include)+len(o.Exclude) > 128 {
+	if o.MaxFindings < 1 || o.MaxFindings > scan.MaxFindings || o.Workers < 1 || o.Workers > 32 || o.MaxFiles < 1 || o.MaxFiles > 100000 || o.MaxDepth < 0 || o.MaxDepth > 64 || o.MaxFile <= 0 || o.MaxTotal <= 0 || len(o.Include)+len(o.Exclude) > 128 {
 		return false
 	}
 	for _, patterns := range [][]string{o.Include, o.Exclude} {
@@ -66,7 +70,9 @@ type job struct {
 	index    int
 	read     int64
 	reason   string
-	findings []scan.Finding
+	relative string
+	results  chan scan.Finding
+	stop     chan struct{}
 }
 
 type stream struct {
@@ -89,23 +95,54 @@ func (s *stream) Read(p []byte) (int, error) {
 	return n, err
 }
 
+type streamingEngine interface {
+	ScanTo(io.Reader, string, func(scan.Finding) bool) error
+}
+
 func (j *job) process(ctx context.Context, engine scan.Engine) {
+	defer close(j.results)
 	defer j.file.Close()
 	input := stream{ctx: ctx, LimitedReader: &io.LimitedReader{R: j.file, N: j.info.Size()}}
-	result, err := engine.ScanSource(&input, j.name)
+	emit := func(f scan.Finding) bool {
+		select {
+		case <-j.stop:
+			return false
+		case <-ctx.Done():
+			return false
+		case j.results <- f:
+			return true
+		}
+	}
+	var err error
+	if live, ok := engine.(streamingEngine); ok {
+		err = live.ScanTo(&input, j.name, emit)
+		if errors.Is(err, scan.ErrLimit) {
+			// نكمل القراءة دون توليد نتائج إضافية لكشف البيانات الثنائية أو التغيّر المتأخر.
+			_, err = io.Copy(io.Discard, &input)
+		}
+	} else {
+		var report scan.Report
+		report, err = engine.ScanSource(&input, j.name)
+		if err == nil {
+			for _, f := range report.Findings {
+				if !emit(f) {
+					break
+				}
+			}
+		}
+	}
 	j.read = j.info.Size() - input.N
-	after, statErr := j.file.Stat()
 	switch {
 	case ctx.Err() != nil:
 		j.reason = "cancelled"
+	case !Unchanged(j.file, j.info):
+		j.reason = "changed"
 	case input.binary:
 		j.reason = "binary"
 	case err != nil:
 		j.reason = "scan"
-	case statErr != nil || input.N != 0 || !single(after) || after.Size() != j.info.Size() || !after.ModTime().Equal(j.info.ModTime()):
+	case input.N != 0:
 		j.reason = "changed"
-	default:
-		j.findings = result.Findings
 	}
 }
 
@@ -118,7 +155,6 @@ type walker struct {
 	entries   int
 	jobs      chan *job
 	batch     []*job
-	wg        sync.WaitGroup
 }
 
 func (w *walker) fail(reason string) { w.Errors[reason]++; w.Complete = false }
@@ -132,24 +168,36 @@ func (w *walker) skip(reason string) {
 	}
 }
 
-// يدمج المنسق النتائج بترتيب الاكتشاف بعد اكتمال دفعة محدودة.
+// يسحب المنسق النتائج بالترتيب حتى لا يحجز كل عامل ميزانية تقرير كامل.
 func (w *walker) flush() {
-	w.wg.Wait()
 	for _, j := range w.batch {
-		w.Read += j.read
-		if j.reason != "" {
-			w.skip(j.reason)
-			continue
-		}
-		w.Scanned++
-		w.Bytes += j.read
-		for _, f := range j.findings {
-			if len(w.Findings) == scan.MaxFindings {
-				w.fail("findings")
-				break
+		start := len(w.Findings)
+		overflow := false
+		for f := range j.results {
+			if len(w.Findings) == w.MaxFindings {
+				if !overflow {
+					close(j.stop)
+					overflow = true
+				}
+				continue
 			}
 			w.Findings = append(w.Findings, Finding{f, j.index})
 		}
+		w.Read += j.read
+		if j.reason != "" {
+			clear(w.Findings[start:])
+			w.Findings = w.Findings[:start]
+			w.skip(j.reason)
+			continue
+		}
+		if overflow {
+			w.fail("findings")
+		}
+		if w.OnFile != nil && len(w.Findings) > start {
+			w.OnFile(j.index, j.relative)
+		}
+		w.Scanned++
+		w.Bytes += j.read
 	}
 	clear(w.batch)
 	w.batch = w.batch[:0]
@@ -173,8 +221,7 @@ func (w *walker) load(dir *os.File, base, name string, rules []rule) []rule {
 	data, err := io.ReadAll(io.LimitReader(f, info.Size()))
 	w.remaining -= int64(len(data))
 	w.Read += int64(len(data))
-	after, statErr := f.Stat()
-	if statErr != nil || !single(after) || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) || err != nil || int64(len(data)) != info.Size() || bytes.IndexByte(data, 0) >= 0 {
+	if !Unchanged(f, info) || err != nil || int64(len(data)) != info.Size() || bytes.IndexByte(data, 0) >= 0 {
 		w.fail("config")
 		return rules
 	}
@@ -201,7 +248,7 @@ func (w *walker) walk(dir *os.File, base string, depth int, rules []rule) bool {
 	if w.GitIgnore {
 		rules = w.load(dir, base, ".gitignore", rules)
 	}
-	if depth == 0 {
+	if depth == 0 && !w.NoCodeguardIgnore {
 		rules = w.load(dir, base, ".codeguardignore", rules)
 	}
 	// حد مستقل لعدد المدخلات يشمل المجلدات الفارغة ولا يتطلب تحميل شجرة كاملة.
@@ -303,12 +350,13 @@ func (w *walker) walk(dir *os.File, base string, depth int, rules []rule) bool {
 			continue
 		}
 		w.remaining -= info.Size()
+		relative := name
 		if !w.IncludePath || !scan.SafePath(name) {
 			name = ""
 		}
-		j := &job{file: f, info: info, index: w.Discovered, name: name}
+		j := &job{relative: relative, results: make(chan scan.Finding, 4), stop: make(chan struct{}), file: f, info: info, index: w.Discovered, name: name}
 		w.batch = append(w.batch, j)
-		w.wg.Add(1)
+
 		w.jobs <- j
 		if len(w.batch) == w.Workers {
 			w.flush()
@@ -338,7 +386,7 @@ func Scan(ctx context.Context, root *os.File, engine scan.Engine, o Options) (Re
 		pool.Go(func() {
 			for j := range w.jobs {
 				j.process(ctx, engine)
-				w.wg.Done()
+
 			}
 		})
 	}
