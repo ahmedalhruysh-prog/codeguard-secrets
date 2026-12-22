@@ -3,6 +3,7 @@ WORKDIR /src
 COPY go.mod ./
 COPY cmd/ cmd/
 COPY scan/ scan/
+COPY discovery/ discovery/
 COPY detectors/ detectors/
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /codeguard ./cmd/codeguard
 

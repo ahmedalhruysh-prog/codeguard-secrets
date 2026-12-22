@@ -77,10 +77,28 @@ func fingerprint(path, rule string, line int) string {
 }
 
 func (rules Lines) ScanSource(r io.Reader, path string) (Report, error) {
+	result := Report{Version: "2", Findings: []Finding{}}
+	err := rules.ScanTo(r, path, func(f Finding) bool {
+		if len(result.Findings) >= MaxFindings {
+			return false
+		}
+		result.Findings = append(result.Findings, f)
+		return true
+	})
+	if err != nil {
+		return Report{}, err
+	}
+	return result, nil
+}
+
+var ErrLimit = errors.New("تجاوز عدد النتائج الحد المسموح")
+
+// يمرر النتائج مؤقتاً إلى المستدعي، الذي يتحقق من نجاح الملف قبل اعتمادها.
+func (rules Lines) ScanTo(r io.Reader, path string, emit func(Finding) bool) error {
 	var source *string
 	if path != "" {
 		if !SafePath(path) {
-			return Report{}, errors.New("مسار غير صالح")
+			return errors.New("مسار غير صالح")
 		}
 		if publicPath(path) {
 			source = &path
@@ -91,28 +109,32 @@ func (rules Lines) ScanSource(r io.Reader, path string) (Report, error) {
 	}
 	for _, rule := range rules {
 		if !ruleID.MatchString(rule.ID()) || !level.MatchString(rule.Severity()) || !level.MatchString(rule.Confidence()) {
-			return Report{}, errors.New("خصائص القاعدة غير صالحة")
+			return errors.New("خصائص القاعدة غير صالحة")
 		}
 	}
-	result := Report{Version: "2", Findings: []Finding{}}
+
 	s := bufio.NewScanner(r)
-	s.Buffer(make([]byte, 32*1024), MaxLine+2)
+	// نبدأ بمخزن صغير للملفات القصيرة دون الاعتماد على الحجم لضبط حد السطر.
+	initial := 32 * 1024
+	if sized, ok := r.(interface{ RemainingBytes() int64 }); ok {
+		initial = int(min(int64(initial), max(int64(256), sized.RemainingBytes())))
+	}
+	s.Buffer(make([]byte, initial), MaxLine+2)
 	for n := 1; s.Scan(); n++ {
 		line := s.Bytes()
 		if len(line) > MaxLine {
-			return Report{}, errors.New("تجاوز طول السطر الحد المسموح")
+			return errors.New("تجاوز طول السطر الحد المسموح")
 		}
 		for _, rule := range rules {
 			if rule.Match(line) {
-				if len(result.Findings) >= MaxFindings {
-					return Report{}, errors.New("تجاوز عدد النتائج الحد المسموح")
+				if !emit(Finding{Rule: rule.ID(), Line: n, Path: source, Severity: rule.Severity(), Confidence: rule.Confidence(), Fingerprint: fingerprint(path, rule.ID(), n)}) {
+					return ErrLimit
 				}
-				result.Findings = append(result.Findings, Finding{Rule: rule.ID(), Line: n, Path: source, Severity: rule.Severity(), Confidence: rule.Confidence(), Fingerprint: fingerprint(path, rule.ID(), n)})
 			}
 		}
 	}
 	if s.Err() != nil {
-		return Report{}, errors.New("تعذّر فحص المدخلات")
+		return errors.New("تعذّر فحص المدخلات")
 	}
-	return result, nil
+	return nil
 }

@@ -7,3 +7,5 @@
 !scan/*.go
 !detectors/
 !detectors/*.go
+!discovery/
+!discovery/*.go

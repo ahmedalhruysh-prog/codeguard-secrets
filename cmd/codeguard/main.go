@@ -1,17 +1,24 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"os/signal"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/discovery"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [FILE|-] | version | help"
+const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, scan.Lines{detectors.Assignment{}}))
@@ -24,7 +31,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			fmt.Fprintln(out, usage)
 			return 0
 		case "version", "--version":
-			fmt.Fprintln(out, "codeguard 0.2.0")
+			fmt.Fprintln(out, "codeguard 0.3.0")
 			return 0
 		}
 	}
@@ -33,43 +40,74 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		return 2
 	}
 	args = args[1:]
-	var explain, includePath bool
-	for len(args) > 0 {
-		switch args[0] {
-		case "--explain":
-			explain = true
-		case "--include-path":
-			includePath = true
-		default:
-			goto parsed
-		}
-		args = args[1:]
-	}
-parsed:
-	var path string
-	if len(args) > 1 {
+	o := discovery.Defaults()
+	flags := flag.NewFlagSet("scan", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	explain := flags.Bool("explain", false, "")
+	flags.BoolVar(&o.IncludePath, "include-path", false, "")
+	flags.BoolVar(&o.NoCodeguardIgnore, "no-codeguardignore", false, "")
+	flags.IntVar(&o.MaxFindings, "max-findings", o.MaxFindings, "")
+	flags.BoolVar(&o.GitIgnore, "gitignore", false, "")
+	flags.IntVar(&o.Workers, "workers", o.Workers, "")
+	flags.IntVar(&o.MaxFiles, "max-files", o.MaxFiles, "")
+	flags.IntVar(&o.MaxDepth, "max-depth", o.MaxDepth, "")
+	flags.Func("max-file-size", "", sizeFlag(&o.MaxFile))
+	flags.Func("max-total-size", "", sizeFlag(&o.MaxTotal))
+	flags.Func("include", "", func(p string) error { o.Include = append(o.Include, p); return nil })
+	flags.Func("exclude", "", func(p string) error { o.Exclude = append(o.Exclude, p); return nil })
+	if flags.Parse(args) != nil || flags.NArg() > 1 || !o.Valid() {
 		fmt.Fprintln(diag, usage)
 		return 2
 	}
-	if len(args) == 1 && args[0] != "-" {
-		name := strings.TrimPrefix(args[0], "./")
-		if !scan.SafePath(name) {
+	var path string
+	var verify func() bool
+	if flags.NArg() == 1 && flags.Arg(0) != "-" {
+		name := strings.TrimSuffix(flags.Arg(0), "/")
+		if name != "." {
+			name = strings.TrimPrefix(name, "./")
+		}
+		if !fs.ValidPath(name) || len(name) > 4096 || strings.ContainsAny(name, "\\:") || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 			fmt.Fprintln(diag, "مسار غير مسموح")
 			return 2
 		}
-		if includePath {
-			path = name
-		}
-		f, err := openRegular(name)
+		f, err := discovery.Open(name)
 		if err != nil {
 			fmt.Fprintln(diag, "تعذّر فتح المدخلات")
 			return 2
 		}
 		defer f.Close()
-		in = f
+		info, err := f.Stat()
+		if err != nil {
+			fmt.Fprintln(diag, "تعذّر فحص النوع")
+			return 2
+		}
+		if info.IsDir() {
+			return scanDirectory(f, engine, o, *explain, out, diag)
+		}
+		var limit int64
+		flags.Visit(func(option *flag.Flag) {
+			switch option.Name {
+			case "max-file-size":
+				limit = o.MaxFile
+			case "max-total-size":
+				if limit == 0 || o.MaxTotal < limit {
+					limit = o.MaxTotal
+				}
+			}
+		})
+		if limit > 0 && info.Size() > limit {
+			fmt.Fprintln(diag, "تجاوز الملف الحد المسموح")
+			return 2
+		}
+		if o.IncludePath && scan.SafePath(name) {
+			path = name
+		}
+		input := &io.LimitedReader{R: f, N: info.Size()}
+		in = input
+		verify = func() bool { return input.N == 0 && discovery.Unchanged(f, info) }
 	}
 	report, err := engine.ScanSource(in, path)
-	if err != nil {
+	if err != nil || len(report.Findings) > o.MaxFindings || verify != nil && !verify() {
 		fmt.Fprintln(diag, "تعذّر الفحص بسبب خطأ في القراءة أو تجاوز حدود الفحص")
 		return 2
 	}
@@ -77,12 +115,63 @@ parsed:
 		fmt.Fprintln(diag, "تعذّرت كتابة التقرير")
 		return 2
 	}
-	if explain {
+	if *explain {
 		if err := explainArabic(diag, report); err != nil {
 			return 2
 		}
 	}
 	if len(report.Findings) > 0 {
+		return 1
+	}
+	return 0
+}
+
+func sizeFlag(target *int64) func(string) error {
+	return func(value string) error {
+		value = strings.ToUpper(value)
+		unit := int64(1)
+		for _, suffix := range []string{"KB", "MB", "GB", "B"} {
+			if strings.HasSuffix(value, suffix) {
+				value = strings.TrimSuffix(value, suffix)
+				unit = map[string]int64{"KB": 1000, "MB": 1000000, "GB": 1000000000, "B": 1}[suffix]
+				break
+			}
+		}
+		n, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || n < 1 || n > (1<<63-1)/unit {
+			return os.ErrInvalid
+		}
+		*target = n * unit
+		return nil
+	}
+}
+
+func scanDirectory(f *os.File, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	tree, err := discovery.Scan(ctx, f, engine, o)
+	if err != nil || json.NewEncoder(out).Encode(tree) != nil {
+		fmt.Fprintln(diag, "تعذّر إصدار تقرير المجلد")
+		return 2
+	}
+	if explain {
+		if _, err := fmt.Fprintf(diag, "فُحص %d من %d، واستُبعد %d، وعدد النتائج %d.\n", tree.Scanned, tree.Discovered, tree.Excluded, tree.Secrets); err != nil {
+			return 2
+		}
+		for _, item := range tree.Findings {
+			if _, err := fmt.Fprintf(diag, "الملف رقم %d، ", item.File); err != nil {
+				return 2
+			}
+			if explainArabic(diag, scan.Report{Findings: []scan.Finding{item.Finding}}) != nil {
+				return 2
+			}
+		}
+	}
+	if !tree.Complete {
+		fmt.Fprintln(diag, "الفحص جزئي. راجع حقل الأخطاء.")
+		return 2
+	}
+	if tree.Secrets > 0 {
 		return 1
 	}
 	return 0
