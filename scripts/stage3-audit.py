@@ -13,7 +13,7 @@ for i in range(30):
     cases.append((f'example_config="{token(32)}"', False, ""))
     cases.append(('password=process.env.PASSWORD', False, ""))
 tp=fp=tn=fn=0
-for line, expected, secret in cases:
+for index, (line, expected, secret) in enumerate(cases):
     p=subprocess.run([str(binary),"scan","--explain","-"],input=line.encode()+b"\n",capture_output=True,timeout=10)
     assert p.returncode in (0,1), "unexpected exit"
     report=json.loads(p.stdout)
@@ -21,6 +21,9 @@ for line, expected, secret in cases:
     if secret:
         assert secret.encode() not in p.stdout+p.stderr, "raw leak"
         assert base64.b64encode(secret.encode()) not in p.stdout+p.stderr, "encoded leak"
+    if actual != expected:
+        category = ["github_token", "base64_token", "password", "checksum", "example_config", "env_reference"][index % 6]
+        print(json.dumps({"case": index, "category": category, "expected": expected, "actual": actual, "findings": [{k: v for k, v in f.items() if k in ("rule_id", "rule", "type", "confidence", "severity", "detector", "category")} for f in report["findings"]]}), flush=True)
     tp+=actual and expected
     fp+=actual and not expected
     tn+=not actual and not expected
