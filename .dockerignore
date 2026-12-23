@@ -1,0 +1,11 @@
+**
+!go.mod
+!cmd/
+!cmd/codeguard/
+!cmd/codeguard/*.go
+!scan/
+!scan/*.go
+!detectors/
+!detectors/*.go
+!discovery/
+!discovery/*.go
