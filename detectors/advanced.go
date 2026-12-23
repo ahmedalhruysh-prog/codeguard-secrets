@@ -170,6 +170,25 @@ var mixedCase = regexp.MustCompile(`[A-Z].*[a-z]|[a-z].*[A-Z]`)
 var digit = regexp.MustCompile(`[0-9]`)
 var example = regexp.MustCompile(`(?i)example|sample|fixture|mock|dummy|tutorial|مثال`)
 
+// نطابق اسم الحقل المركب كاملاً، فلا تكفي كلمة في تعليق أو في اسم أطول.
+var fixtureField = regexp.MustCompile(`(?i)^(?:(?:const|let|var|export)\s+)?["']?(?:example|sample|mock|fixture|demo|tutorial)[_-]?(?:config(?:uration)?|settings|data|payload|value)["']?\s*[:=]\s*["']?$`)
+var plainIdentifier = regexp.MustCompile(`^[A-Za-z0-9]+$`)
+
+// ينطبق الترشيح على قيمة بسيطة كاملة فقط. نحتفظ بالقيم المركبة والأعلى عشوائية.
+func fixtureIdentifier(left, value, right []byte, h float64) bool {
+	if h >= 5 || len(left) == 80 || !fixtureField.Match(bytes.TrimLeft(left, " \t")) || !plainIdentifier.Match(value) {
+		return false
+	}
+	if quote := left[len(left)-1]; quote == '"' || quote == '\'' {
+		if len(right) == 0 || right[0] != quote {
+			return false
+		}
+		right = right[1:]
+	}
+	right = bytes.TrimLeft(right, " \t")
+	return len(right) == 0 || bytes.IndexByte([]byte(",;}\n"), right[0]) >= 0
+}
+
 // نحصر جهد تحليل الرموز في أول 64 مرشحاً لكل طبقة.
 func tokensOf(line []byte) []span {
 	var out []span
@@ -355,8 +374,14 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 				continue
 			}
 		}
-		if !sensitive && (h < 4.55 || len(value) < 32 || isHex(value)) {
-			continue
+		if !sensitive {
+			if h < 4.55 || len(value) < 32 || isHex(value) {
+				continue
+			}
+			// نتجنب تصنيف الاسم المبتور عند بلوغ حد السياق.
+			if fixtureIdentifier(left, value, line[e:], h) {
+				continue
+			}
 		}
 		score := contextScore(left, 40)
 		if h >= 4.5 {

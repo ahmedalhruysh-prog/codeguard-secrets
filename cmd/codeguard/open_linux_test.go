@@ -241,3 +241,37 @@ func TestLimitedOutputs(t *testing.T) {
 		}
 	}
 }
+
+func TestExampleConfigTree(t *testing.T) {
+	t.Chdir(t.TempDir())
+	token := "ghp_" + strings.Repeat("Ab3", 12)
+	encoded := base64.StdEncoding.EncodeToString([]byte(token))
+	password := strings.Repeat("Zk4", 6)
+	for name, data := range map[string]string{
+		".env.example": "example_config=" + token,
+		"sample.yaml":  "sample_data: " + encoded,
+		"mock.config":  "example_password=" + password,
+	} {
+		if os.WriteFile(name, []byte(data), 0600) != nil {
+			t.Fatal("تعذّر إنشاء ملفات الأمثلة")
+		}
+	}
+	var out, diag bytes.Buffer
+	code := run([]string{"scan", "--explain", "."}, nil, &out, &diag, detectors.Default())
+	var r discovery.Report
+	if code != 1 || json.Unmarshal(out.Bytes(), &r) != nil || !r.Complete || r.Scanned != 3 || r.Secrets != 3 {
+		t.Fatal("تغطية ملفات الأمثلة ناقصة")
+	}
+	counts := map[string]int{}
+	for _, f := range r.Findings {
+		counts[f.Rule]++
+	}
+	if counts["github-token"] != 2 || counts["credential-assignment"] != 1 {
+		t.Fatal("تغيّر التصنيف داخل ملفات الأمثلة")
+	}
+	for _, v := range []string{token, encoded, password} {
+		if strings.Contains(out.String()+diag.String(), v) {
+			t.Fatal("تسريب قيمة من ملفات الأمثلة")
+		}
+	}
+}
