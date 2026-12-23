@@ -96,3 +96,27 @@ with tempfile.TemporaryDirectory() as directory:
             values = [hit["fingerprint"] for hit in report["findings"] if hit["rule"] == "gitlab-token"]
             check(len(values) == len(set(values)) == 2)
 print("نجح التحقق من المخططات الثلاثة وحالات القبول والرفض")
+
+history = Draft202012Validator(json.loads(Path(__file__).with_name("report-git-v1.json").read_text()))
+Draft202012Validator.check_schema(history.schema)
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    data = b"password=synthetic-canary"
+    (root / "private-path").write_bytes(data)
+    for args in [["init", "-q"], ["add", "."], ["commit", "-qm", "private-message"]]:
+        check(subprocess.run(["git", "-c", "user.name=private-author", "-c",
+                              "user.email=test@example.invalid", *args], cwd=root,
+                             capture_output=True).returncode == 0)
+    for args, code in [([], 1), (["--max-file-size", "1"], 2)]:
+        result = subprocess.run([sys.argv[1], "git", "--explain", *args, directory],
+                                capture_output=True, timeout=20)
+        check(result.returncode == code)
+        check(all(v not in result.stdout + result.stderr for v in [b"private-", b"synthetic-canary"]))
+        report = json.loads(result.stdout)
+        check(history.is_valid(report) and report["complete"] == (code == 1))
+        check(not history.is_valid(dict(report, author="x")))
+        if code == 1:
+            hit = report["findings"][0]
+            for field in [{"path": "name"}, {"commit": "bad"}, {"fileId": 0}, {"value": "x"}]:
+                check(not history.is_valid(dict(report, findings=[dict(hit, **field)])))
+print("نجح التحقق من مخطط سجل Git وحجب البيانات")

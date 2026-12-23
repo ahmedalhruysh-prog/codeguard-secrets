@@ -9,3 +9,5 @@
 !detectors/*.go
 !discovery/
 !discovery/*.go
+!gitscan/
+!gitscan/*.go

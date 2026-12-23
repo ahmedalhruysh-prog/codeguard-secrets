@@ -49,3 +49,23 @@ with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() a
     check(not report["complete"] and report["errors"] == {"mount": 1})
     check(report["readBytes"] == 0 and report["secrets"] == 0)
 print("نجح رفض التركيب الداخلي دون قراءة محتواه")
+
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    root.chmod(0o755)
+    (root / "private-path").write_text("password=synthetic-canary\n")
+    for args in [["init", "-q"], ["add", "."], ["commit", "-qm", "private-message"]]:
+        check(subprocess.run(["git", "-c", "user.name=private-author", "-c",
+                              "user.email=test@example.invalid", *args], cwd=root,
+                             capture_output=True).returncode == 0)
+    for path in root.rglob("*"):
+        path.chmod(0o755 if path.is_dir() else 0o644)
+    result = subprocess.run([
+        "docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
+        "--mount", f"type=bind,src={root},dst=/project,readonly", "-w", "/project",
+        image, "git", "--all", "."
+    ], capture_output=True, timeout=30)
+    check(result.returncode == 1 and b"synthetic-canary" not in result.stdout + result.stderr)
+    report = json.loads(result.stdout)
+    check(report["complete"] and report["objects"] == len(report["findings"]) == 1)
+print("نجح فحص السجل دون شبكة أو صلاحية كتابة")
