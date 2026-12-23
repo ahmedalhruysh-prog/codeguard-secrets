@@ -210,3 +210,34 @@ func TestAdvancedTree(t *testing.T) {
 		}
 	}
 }
+
+func TestLimitedOutputs(t *testing.T) {
+	t.Chdir(t.TempDir())
+	e := detectors.Default()
+	raw := "ghp_" + strings.Repeat("X9p", 12)
+	enc := base64.StdEncoding.EncodeToString([]byte(raw))
+	for _, extra := range []string{strings.Repeat(" password=synthetic-canary", 80), strings.Repeat(" abcdEFGH12345678", 90)} {
+		line := raw + " " + enc + extra
+		if os.WriteFile("sensitive-name", []byte(line), 0600) != nil {
+			t.Fatal("تجهيز عينة")
+		}
+		for _, target := range []string{"-", "sensitive-name", "."} {
+			var out, diag bytes.Buffer
+			code := run([]string{"scan", "--explain", "--include-path", target}, strings.NewReader(line), &out, &diag, e)
+			if code != 2 || !strings.Contains(diag.String(), "تغطية جزئية") || !strings.Contains(out.String(), "github-token") {
+				t.Fatal("لم يُبلغ عن النقص مع الاحتفاظ بالنتائج")
+			}
+			for _, s := range []string{raw, enc, "sensitive-name", "synthetic-canary"} {
+				if strings.Contains(diag.String()+out.String(), s) {
+					t.Fatal("تسرّبت بيانات من المدخل")
+				}
+			}
+			if target == "." {
+				var r discovery.Report
+				if json.Unmarshal(out.Bytes(), &r) != nil || r.Complete || r.Errors["scan"] != 1 {
+					t.Fatal("تقرير جزئي غير صالح")
+				}
+			}
+		}
+	}
+}

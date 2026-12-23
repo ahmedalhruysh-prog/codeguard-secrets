@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"unicode/utf8"
+
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
 const (
@@ -23,7 +25,12 @@ func isHex(src []byte) bool {
 
 // ميزانية واحدة مشتركة لجميع الفروع في السطر. لا تُرسل البيانات المفكوكة إلى السجل.
 func (a *analysis) decode(src []byte, depth int) (bool, bool) {
-	if len(src) == 0 || len(src) > maxEncoded || a.attempts <= 0 || depth >= maxDepth {
+	// لا يمكن لسلسلة بهذا الطول أن تكون Hex أو Base64 سليمة.
+	if len(src) == 0 || len(src)%4 == 1 {
+		return false, false
+	}
+	if len(src) > maxEncoded || a.attempts <= 0 || depth >= maxDepth {
+		a.limits |= scan.DecodeLimit
 		return false, false
 	}
 	var encoding *base64.Encoding
@@ -42,6 +49,7 @@ func (a *analysis) decode(src []byte, depth int) (bool, bool) {
 		size = encoding.DecodedLen(len(src))
 	}
 	if size > a.budget {
+		a.limits |= scan.DecodeLimit
 		return false, false
 	}
 	a.budget -= size

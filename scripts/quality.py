@@ -168,4 +168,4 @@ for _ in range(50):
     ]
     audit.extend((True, line) for line in positives)
     audit.extend((False, line) for line in negatives)
-evaluate(audit, "عينة التقييم النهائي")
+evaluate(audit, "عينة المراجعة السابقة")

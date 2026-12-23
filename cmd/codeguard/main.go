@@ -115,6 +115,10 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		fmt.Fprintln(diag, "تعذّرت كتابة التقرير")
 		return 2
 	}
+	if report.Limits != 0 {
+		warnCoverage(diag, report.Limits)
+		return 2
+	}
 	if *explain {
 		if err := explainArabic(diag, report); err != nil {
 			return 2
@@ -167,6 +171,9 @@ func scanDirectory(f *os.File, engine scan.Engine, o discovery.Options, explain 
 			}
 		}
 	}
+	if tree.Limits != 0 {
+		warnCoverage(diag, tree.Limits)
+	}
 	if !tree.Complete {
 		fmt.Fprintln(diag, "الفحص جزئي. راجع حقل الأخطاء.")
 		return 2
@@ -175,4 +182,13 @@ func scanDirectory(f *os.File, engine scan.Engine, o discovery.Options, explain 
 		return 1
 	}
 	return 0
+}
+
+func warnCoverage(w io.Writer, limits scan.Limits) {
+	if limits&scan.MatchLimit != 0 {
+		fmt.Fprintln(w, "تغطية جزئية بسبب حد المطابقات أو المرشحات.")
+	}
+	if limits&scan.DecodeLimit != 0 {
+		fmt.Fprintln(w, "تغطية جزئية بسبب حدود فك الترميز.")
+	}
 }

@@ -49,6 +49,7 @@ type Finding struct {
 	File int `json:"file"`
 }
 type Report struct {
+	Limits     scan.Limits    `json:"-"`
 	Version    string         `json:"version"`
 	Findings   []Finding      `json:"findings"`
 	Discovered int            `json:"discovered"`
@@ -64,6 +65,7 @@ type Report struct {
 }
 
 type job struct {
+	limits   scan.Limits
 	file     *os.File
 	info     os.FileInfo
 	name     string
@@ -116,6 +118,9 @@ func (j *job) process(ctx context.Context, engine scan.Engine) {
 	var err error
 	if live, ok := engine.(streamingEngine); ok {
 		err = live.ScanTo(&input, j.name, emit)
+		if errors.As(err, &j.limits) {
+			err = nil
+		}
 		if errors.Is(err, scan.ErrLimit) {
 			// نكمل القراءة دون توليد نتائج إضافية لكشف البيانات الثنائية أو التغيّر المتأخر.
 			_, err = io.Copy(io.Discard, &input)
@@ -123,6 +128,7 @@ func (j *job) process(ctx context.Context, engine scan.Engine) {
 	} else {
 		var report scan.Report
 		report, err = engine.ScanSource(&input, j.name)
+		j.limits = report.Limits
 		if err == nil {
 			for _, f := range report.Findings {
 				if !emit(f) {
@@ -189,6 +195,10 @@ func (w *walker) flush() {
 			w.Findings = w.Findings[:start]
 			w.skip(j.reason)
 			continue
+		}
+		if j.limits != 0 {
+			w.Limits |= j.limits
+			w.fail("scan")
 		}
 		if overflow {
 			w.fail("findings")
