@@ -1,5 +1,6 @@
 """اختبار عقد التقارير باستخدام مدخلات اصطناعية فقط."""
 
+import base64
 import json
 import subprocess
 import sys
@@ -75,4 +76,23 @@ with tempfile.TemporaryDirectory() as directory:
         check(result.returncode == 2 and tree.is_valid(report))
         check(not report["complete"] and report["errors"].get(reason, 0) > 0)
         check(not tree.is_valid(dict(report, complete=True)))
+    # تجاوز الحدود لا يمحو النتائج الصحيحة ولا يسمح بإظهار المدخلات.
+    raw = b"glpat-" + b"SyntheticMarker" * 2
+    encoded = base64.b64encode(raw)
+    wrapped = encoded.hex().encode()
+    for excess in (b" password=synthetic-canary" * 65, b" " + b"A" * 4100):
+        data = wrapped + b" " + raw + b" glpat-" + b"OtherMarker" * 3 + excess
+        (root / "private-name").write_bytes(data)
+        for source in ["-", "private-name", "."]:
+            command = [str(Path(sys.argv[1]).resolve()), "scan", "--include-path", "--explain", source]
+            result = subprocess.run(command, input=data, cwd=root, capture_output=True, timeout=15)
+            check(result.returncode == 2 and "تغطية جزئية" in result.stderr.decode())
+            report = json.loads(result.stdout)
+            check((tree if source == "." else current).is_valid(report))
+            if source == ".":
+                check(not report["complete"] and report["errors"].get("scan") == 1)
+            check(all(marker not in result.stdout + result.stderr for marker in
+                      [b"SyntheticMarker", b"OtherMarker", b"private-name", encoded, wrapped, b"synthetic-canary"]))
+            values = [hit["fingerprint"] for hit in report["findings"] if hit["rule"] == "gitlab-token"]
+            check(len(values) == len(set(values)) == 2)
 print("نجح التحقق من المخططات الثلاثة وحالات القبول والرفض")

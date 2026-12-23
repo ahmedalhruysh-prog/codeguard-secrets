@@ -29,7 +29,18 @@ type Finding struct {
 	Line        int     `json:"line"`
 }
 
+// تُنقل حدود التغطية إلى المستدعي خارج مخطط JSON القديم.
+type Limits uint8
+
+const (
+	MatchLimit Limits = 1 << iota
+	DecodeLimit
+)
+
+func (l Limits) Error() string { return "تغطية الكشف محدودة" }
+
 type Report struct {
+	Limits   Limits    `json:"-"`
 	Version  string    `json:"version"`
 	Findings []Finding `json:"findings"`
 }
@@ -76,15 +87,33 @@ func fingerprint(path, rule string, line int) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
 }
 
+// يستقبل المحلل سطراً مستعاراً ويعيد بيانات وصفية فقط.
+// إذا كان Limits غير صفري فهذا إشعار للمحرك ولا يمثل نتيجة.
+type Match struct {
+	Rule, Severity, Confidence string
+	Limits                     Limits
+}
+type Analyzer func([]byte) []Match
+
 func (rules Lines) ScanSource(r io.Reader, path string) (Report, error) {
+	return collect(r, path, rules.ScanTo)
+}
+func (a Analyzer) ScanSource(r io.Reader, path string) (Report, error) {
+	return collect(r, path, a.ScanTo)
+}
+
+func collect(r io.Reader, path string, stream func(io.Reader, string, func(Finding) bool) error) (Report, error) {
 	result := Report{Version: "2", Findings: []Finding{}}
-	err := rules.ScanTo(r, path, func(f Finding) bool {
+	err := stream(r, path, func(f Finding) bool {
 		if len(result.Findings) >= MaxFindings {
 			return false
 		}
 		result.Findings = append(result.Findings, f)
 		return true
 	})
+	if errors.As(err, &result.Limits) {
+		return result, nil
+	}
 	if err != nil {
 		return Report{}, err
 	}
@@ -95,6 +124,15 @@ var ErrLimit = errors.New("تجاوز عدد النتائج الحد المسم�
 
 // يمرر النتائج مؤقتاً إلى المستدعي، الذي يتحقق من نجاح الملف قبل اعتمادها.
 func (rules Lines) ScanTo(r io.Reader, path string, emit func(Finding) bool) error {
+	return streamLines(r, path, emit, rules, nil)
+}
+
+func (a Analyzer) ScanTo(r io.Reader, path string, emit func(Finding) bool) error {
+	return streamLines(r, path, emit, nil, a)
+}
+
+func streamLines(r io.Reader, path string, emit func(Finding) bool, rules Lines, analyze Analyzer) error {
+	var limited Limits
 	var source *string
 	if path != "" {
 		if !SafePath(path) {
@@ -125,6 +163,32 @@ func (rules Lines) ScanTo(r io.Reader, path string, emit func(Finding) bool) err
 		if len(line) > MaxLine {
 			return errors.New("تجاوز طول السطر الحد المسموح")
 		}
+		if analyze != nil {
+			var ordinals map[string]int
+			matches := analyze(line)
+			if len(matches) > 1 {
+				ordinals = make(map[string]int)
+			}
+			for _, m := range matches {
+				if m.Limits != 0 {
+					limited |= m.Limits
+					continue
+				}
+				if !ruleID.MatchString(m.Rule) || !level.MatchString(m.Severity) || !level.MatchString(m.Confidence) {
+					return errors.New("نتيجة غير صالحة")
+				}
+				location := m.Rule
+				if ordinals != nil {
+					ordinals[m.Rule]++
+					if n := ordinals[m.Rule]; n > 1 {
+						location = fmt.Sprintf("%s#%d", m.Rule, n)
+					}
+				}
+				if !emit(Finding{Rule: m.Rule, Line: n, Path: source, Severity: m.Severity, Confidence: m.Confidence, Fingerprint: fingerprint(path, location, n)}) {
+					return ErrLimit
+				}
+			}
+		}
 		for _, rule := range rules {
 			if rule.Match(line) {
 				if !emit(Finding{Rule: rule.ID(), Line: n, Path: source, Severity: rule.Severity(), Confidence: rule.Confidence(), Fingerprint: fingerprint(path, rule.ID(), n)}) {
@@ -135,6 +199,9 @@ func (rules Lines) ScanTo(r io.Reader, path string, emit func(Finding) bool) err
 	}
 	if s.Err() != nil {
 		return errors.New("تعذّر فحص المدخلات")
+	}
+	if limited != 0 {
+		return limited
 	}
 	return nil
 }

@@ -21,7 +21,7 @@ import (
 const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, scan.Lines{detectors.Assignment{}}))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
 }
 
 func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) int {
@@ -31,7 +31,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			fmt.Fprintln(out, usage)
 			return 0
 		case "version", "--version":
-			fmt.Fprintln(out, "codeguard 0.3.0")
+			fmt.Fprintln(out, "codeguard 0.4.0")
 			return 0
 		}
 	}
@@ -115,6 +115,10 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		fmt.Fprintln(diag, "تعذّرت كتابة التقرير")
 		return 2
 	}
+	if report.Limits != 0 {
+		warnCoverage(diag, report.Limits)
+		return 2
+	}
 	if *explain {
 		if err := explainArabic(diag, report); err != nil {
 			return 2
@@ -167,6 +171,9 @@ func scanDirectory(f *os.File, engine scan.Engine, o discovery.Options, explain 
 			}
 		}
 	}
+	if tree.Limits != 0 {
+		warnCoverage(diag, tree.Limits)
+	}
 	if !tree.Complete {
 		fmt.Fprintln(diag, "الفحص جزئي. راجع حقل الأخطاء.")
 		return 2
@@ -175,4 +182,13 @@ func scanDirectory(f *os.File, engine scan.Engine, o discovery.Options, explain 
 		return 1
 	}
 	return 0
+}
+
+func warnCoverage(w io.Writer, limits scan.Limits) {
+	if limits&scan.MatchLimit != 0 {
+		fmt.Fprintln(w, "تغطية جزئية بسبب حد المطابقات أو المرشحات.")
+	}
+	if limits&scan.DecodeLimit != 0 {
+		fmt.Fprintln(w, "تغطية جزئية بسبب حدود فك الترميز.")
+	}
 }
