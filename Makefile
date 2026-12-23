@@ -27,3 +27,4 @@ fuzz:
 quality: build
 	python3 scripts/quality.py
 	python3 scripts/independent.py
+	python3 scripts/projects.py

@@ -51,7 +51,7 @@ func New(extra ...Rule) (scan.Analyzer, error) {
 		if len(line) < 8 && len(extra) == 0 {
 			return nil
 		}
-		a := analysis{key: &key, custom: len(extra) > 0, rules: rules, budget: decodeBudget, attempts: 32}
+		a := analysis{key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
 		a.inspect(line, 0)
 		if a.limits != 0 {
 			a.matches = append(a.matches, scan.Match{Limits: a.limits})
@@ -86,15 +86,40 @@ func Entropy(data []byte) float64 {
 
 type analysis struct {
 	key              *[32]byte
-	seen             map[[32]byte]int
+	seen             map[[32]byte]winner
 	limits           scan.Limits
-	custom           bool
+	custom           int
 	rules            []compiled
 	budget, attempts int
 	matches          []scan.Match
 }
 
-func (a *analysis) add(id, severity string, score int, value []byte) {
+type winner struct {
+	index, rank, score int
+}
+
+// نفضّل صيغة المزوّد على سياق النقل والإسناد، ونحسم التعادل بالدرجة ثم المعرّف.
+func specificity(id string, custom bool, score int) int {
+	switch id {
+	case "high-entropy":
+		return 0
+	case "credential-assignment":
+		return 1
+	case "bearer-token":
+		return 2
+	case "database-uri", "database-dsn", "firebase-key":
+		return 3
+	}
+	if custom {
+		if score < 55 {
+			return -1
+		}
+		return 3
+	}
+	return 4
+}
+
+func (a *analysis) add(id, severity string, score int, value []byte, custom bool) {
 	if score < 35 {
 		return
 	}
@@ -108,17 +133,21 @@ func (a *analysis) add(id, severity string, score int, value []byte) {
 	mac.Write(value)
 	var tag [32]byte
 	mac.Sum(tag[:0])
-	if i, ok := a.seen[tag]; ok {
-		if confidence == "high" || a.matches[i].Confidence == "low" {
-			a.matches[i].Confidence = confidence
+	best := winner{len(a.matches), specificity(id, custom, score), score}
+	hit := scan.Match{Rule: id, Severity: severity, Confidence: confidence}
+	if prior, ok := a.seen[tag]; ok {
+		if best.rank < prior.rank || best.rank == prior.rank && (score < prior.score || score == prior.score && id >= a.matches[prior.index].Rule) {
+			return
 		}
-		return
+		best.index = prior.index
+		a.matches[best.index] = hit
+	} else {
+		if a.seen == nil {
+			a.seen = make(map[[32]byte]winner)
+		}
+		a.matches = append(a.matches, hit)
 	}
-	if a.seen == nil {
-		a.seen = make(map[[32]byte]int)
-	}
-	a.seen[tag] = len(a.matches)
-	a.matches = append(a.matches, scan.Match{Rule: id, Severity: severity, Confidence: confidence})
+	a.seen[tag] = best
 }
 
 type span struct{ start, end int }
@@ -132,10 +161,13 @@ func overlaps(spans []span, s, e int) bool {
 	return false
 }
 
-var placeholder = regexp.MustCompile(`(?i)^(?:undefined$|sk_test_|rk_test_|your[_-]|replace[_-]?me|change[_-]?me|example(?:$|[_-]|[0-9])|dummy(?:$|[_-]|[0-9])|placeholder|redacted|process\.env\.|os\.getenv|os\.environ|system\.getenv|\$|\*{4}|x{8}|0{8})`)
+var placeholder = regexp.MustCompile(`(?i)^(?:undefined$|sk_test_|rk_test_|your[_-]|replace[_-]?me|change[_-]?me|example(?:[0-9]*|[_-](?:key|token|password|secret))$|dummy(?:$|[_-]|[0-9])|placeholder|redacted|process\.env\.|os\.getenv|os\.environ|system\.getenv|\$|\*{4}|x{8}|0{8})`)
 var sessionKey = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:session|cookie|auth|credential|passphrase|session[_-]?(?:key|token)|جلسة)["']?\s*[:=]\s*["']?$`)
 var clue = regexp.MustCompile(`(?i)password|secret|bearer|credential|api[_-]?key|auth|token|signing|private|vault|مفتاح|المرور`)
-var noise = regexp.MustCompile(`(?i)checksum|sha(?:1|256|512)|digest|integrity|commit|uuid|(?:client|request|trace|correlation)[_-]?id|ssh-(?:rsa|ed25519)|public[_-]?key|version|etag|content[_-]?hash`)
+var noise = regexp.MustCompile(`(?i)checksum|sha(?:1|256|512)|digest|integrity|commit|uuid|(?:asset|resource|client|request|trace|correlation)[_-]?id|ssh-(?:rsa|ed25519)|public[_-]?key|version|etag|content[_-]?hash`)
+var strongKey = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:vault|signing|secret|session|cookie|credential|auth|passphrase|جلسة)(?:[_-](?:key|blob|token|material|value))?["']?\s*[:=]\s*["']?$`)
+var mixedCase = regexp.MustCompile(`[A-Z].*[a-z]|[a-z].*[A-Z]`)
+var digit = regexp.MustCompile(`[0-9]`)
 var example = regexp.MustCompile(`(?i)example|sample|fixture|mock|dummy|tutorial|مثال`)
 
 // نحصر جهد تحليل الرموز في أول 64 مرشحاً لكل طبقة.
@@ -191,6 +223,11 @@ var mixedShort = regexp.MustCompile(`(?i)[a-z][0-9]|[0-9][a-z]`)
 
 var join = regexp.MustCompile(`"[^\S\r\n]*\+[^\S\r\n]*"|'[^\S\r\n]*\+[^\S\r\n]*'`)
 
+// نحصر قرائن الضوضاء في الحقل الجاري كي لا يحجب معرّف مجاور سرّاً آخر.
+func localLeft(left []byte) []byte {
+	return left[bytes.LastIndexAny(left, ";,{}\n")+1:]
+}
+
 func (a *analysis) inspect(line []byte, depth int) bool {
 	if len(line) == 0 {
 		return false
@@ -208,13 +245,14 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 		a.limits |= scan.MatchLimit
 		tokens = tokens[:64]
 	}
-	if !a.custom && len(tokens) == 0 && bytes.IndexAny(line, ":=.-Bb") < 0 {
+	if a.custom == 0 && len(tokens) == 0 && bytes.IndexAny(line, ":=.-Bb") < 0 {
 		return false
 	}
 	lower := bytes.ToLower(line)
 	var covered []span
+	accepted := false
 	// نعطي القاعدة المتخصصة الأولوية على الإسناد العام والإنتروبيا.
-	for _, rule := range a.rules[:len(a.rules)-1] {
+	for index, rule := range a.rules[:len(a.rules)-1] {
 		if rule.Hint != "" && !bytes.Contains(lower, []byte(rule.Hint)) {
 			continue
 		}
@@ -224,7 +262,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			if len(idx) == 4 {
 				s, e = idx[2], idx[3]
 			}
-			if s < 0 || s == e || overlaps(covered, s, e) {
+			if s < 0 || s == e {
 				continue
 			}
 			value := line[s:e]
@@ -235,13 +273,22 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			if rule.ID == "azure-sas" && !bytes.Contains(lower, []byte("sv=")) && !bytes.Contains(lower, []byte(".core.windows.net")) {
 				continue
 			}
-			score := contextScore(left, rule.Score)
-			if rule.ID == "google-api-key" && bytes.Contains(bytes.ToLower(left), []byte("firebase")) {
-				a.add("firebase-key", "medium", score, value)
-			} else {
-				a.add(rule.ID, rule.Severity, score, value)
+			score := contextScore(localLeft(left), rule.Score)
+			if rule.Score >= 35 {
+				score = max(35, score)
 			}
-			covered = append(covered, span{s, e})
+			if score < 35 {
+				continue
+			}
+			accepted = true
+			if rule.ID == "google-api-key" && bytes.Contains(bytes.ToLower(localLeft(left)), []byte("firebase")) {
+				a.add("firebase-key", "medium", score, value, index < a.custom)
+			} else {
+				a.add(rule.ID, rule.Severity, score, value, index < a.custom)
+			}
+			if score >= 55 && index >= a.custom {
+				covered = append(covered, span{s, e})
+			}
 		}
 	}
 	// نفحص الترميز قبل الإسناد حتى لا يتكرر التنبيه على الغلاف وقيمته.
@@ -252,6 +299,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			continue
 		}
 		found, plain := a.decode(line[s:e], depth)
+		accepted = accepted || found
 		if found || plain && !clue.Match(line[max(0, s-80):s]) {
 			covered = append(covered, span{s, e})
 		}
@@ -263,13 +311,16 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			if overlaps(covered, s, e) {
 				continue
 			}
-			covered = append(covered, span{s, e})
 			if e < len(line) && line[e] == '(' || placeholder.Match(line[s:e]) || bytes.Equal(line[s:e], []byte("AKIAIOSFODNN7EXAMPLE")) {
 				continue
 			}
-			score := contextScore(line[max(0, s-80):s], generic.Score)
+			left := localLeft(line[max(0, s-80):s])
+			score := contextScore(left, generic.Score)
 			if e-s < 8 {
 				quoted := s > 0 && (line[s-1] == '\'' || line[s-1] == '"') && e < len(line) && line[e] == line[s-1]
+				if e-s == 5 && !(quoted && shortPassword.Match(left[:len(left)-1]) && (mixedShort.Match(line[s:e]) || mixedCase.Match(line[s:e]))) {
+					continue
+				}
 				if !quoted && !(shortPassword.Match(line[max(0, s-80):s]) && mixedShort.Match(line[s:e])) {
 					continue
 				}
@@ -278,29 +329,41 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			if e-s >= 20 && Entropy(line[s:e]) >= 4 {
 				score += 12
 			}
-			a.add(generic.ID, generic.Severity, score, line[s:e])
+			accepted = true
+			if score >= 55 {
+				covered = append(covered, span{s, e})
+			}
+			a.add(generic.ID, generic.Severity, max(35, score), line[s:e], false)
 		}
 	}
 	for _, idx := range tokens {
 		s, e := idx.start, idx.end
 		value := line[s:e]
-		if len(value) < 24 || len(value) > 256 || overlaps(covered, s, e) || placeholder.Match(value) {
+		if len(value) < 20 || len(value) > 256 || overlaps(covered, s, e) || placeholder.Match(value) {
 			continue
 		}
 		left := line[max(0, s-80):s]
-		if noise.Match(left) || example.Match(left) {
+		left = localLeft(left)
+		strong := strongKey.Match(left)
+		if !strong && noise.Match(left) {
 			continue
 		}
 		h := Entropy(value)
-		if h < 4.0 || (!sessionKey.Match(left) && !clue.Match(left) && (h < 4.55 || len(value) < 32 || isHex(value))) {
+		sensitive := strong || sessionKey.Match(left) || clue.Match(left)
+		if len(value) < 24 || h < 4 {
+			if !strong || h < 3.75 || !digit.Match(value) || !mixedCase.Match(value) {
+				continue
+			}
+		}
+		if !sensitive && (h < 4.55 || len(value) < 32 || isHex(value)) {
 			continue
 		}
 		score := contextScore(left, 40)
 		if h >= 4.5 {
 			score += 8
 		}
-		a.add("high-entropy", "medium", score, value)
-		covered = append(covered, span{s, e})
+		accepted = true
+		a.add("high-entropy", "medium", max(35, score), value, false)
 	}
-	return len(covered) > 0
+	return accepted
 }
