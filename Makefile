@@ -32,3 +32,4 @@ quality: build
 	python3 scripts/projects.py
 	python3 scripts/git-quality.py
 	python3 scripts/findings-quality.py
+	python3 scripts/findings-stress.py

@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/ahmedalhruysh-prog/codeguard-secrets/internal/testutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/internal/testutil"
 )
 
 const marker = "synthetic-private-7398"
@@ -184,7 +184,7 @@ func TestDamagedStore(t *testing.T) {
 	if _, err = s.Load(); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{string(data) + "{}", strings.Replace(string(data), "baseline-2", "baseline-3", 1), strings.Replace(string(data), "{", `{"version":"baseline-1",`, 1), strings.Repeat(" ", 1<<20+1), `{"version":null}`} {
+	for _, bad := range []string{string(data) + "{}", strings.Replace(string(data), "baseline-2", "baseline-3", 1), strings.Replace(string(data), "{", `{"version":"baseline-1",`, 1), strings.Repeat(" ", 2<<20+1), `{"version":null}`} {
 		put(t, path, bad)
 		if _, err := s.Load(); err == nil {
 			t.Fatal("قبول ملف تالف")
@@ -250,8 +250,15 @@ func TestHistory(t *testing.T) {
 	if !reflect.DeepEqual(r, run(t, s, "scan", o)) {
 		t.Fatal("نتائج تاريخية غير حتمية")
 	}
+	run(t, s, "create", o)
+	if r := run(t, s, "compare", o); !r.AbsenceEvaluated || r.Active != 0 {
+		t.Fatal("عدم ثبات مقارنة السجل")
+	}
 	git("rm", "b")
 	git("commit", "-qm", "third")
+	if got := run(t, s, "compare", o); got.AbsenceEvaluated || got.Active != 0 || got.Occurrences != 2 {
+		t.Fatal("تغير التغطية أو فقدان موضع عند انتقال الرأس إلى السجل")
+	}
 	r = run(t, s, "scan", o)
 	if !r.Complete || r.Groups[0].Presence != "historical" || r.Occurrences != 2 {
 		t.Fatal("الأثر التاريخي")
@@ -448,5 +455,22 @@ func TestBaselineRevision(t *testing.T) {
 	put(t, "a", "password="+marker)
 	if r := run(t, s, "compare", o); r.AbsenceEvaluated || r.Known != 1 || r.Active != 1 {
 		t.Fatal("ثقة زائدة بخط قديم")
+	}
+}
+
+func TestLocationBinding(t *testing.T) {
+	s, o := setup(t)
+	put(t, "a", "password="+marker)
+	put(t, "b", "password=synthetic-alt")
+	r := run(t, s, "create", o)
+	put(t, "b", "password="+marker)
+	put(t, "a", "password=synthetic-alt")
+	x := run(t, s, "compare", o)
+	if x.Known != 2 || x.Active != 2 || x.Groups[0].Locations[0].LocationID != r.Groups[0].Locations[0].LocationID {
+		t.Fatal("قبول تبديل هويتين بين موضعين معتمدين")
+	}
+	put(t, "a", "password=synthetic-fresh")
+	if x := run(t, s, "compare", o); x.New != 1 || x.Active != 2 {
+		t.Fatal("إخفاء سر جديد مكان سر سابق")
 	}
 }

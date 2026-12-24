@@ -2,10 +2,11 @@ package main
 
 import (
 	"bytes"
-	"github.com/ahmedalhruysh-prog/codeguard-secrets/internal/testutil"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/internal/testutil"
 )
 
 func TestBaselineCLI(t *testing.T) {
