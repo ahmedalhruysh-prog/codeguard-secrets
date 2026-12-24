@@ -1,0 +1,94 @@
+"""قياس اصطناعي موحّد على Linux. لا تُطبع القيم أو المخرجات الخام."""
+import json
+import os
+from pathlib import Path
+import random
+import statistics
+import string
+import subprocess
+import sys
+import tempfile
+import time
+
+binary = Path("bin/codeguard").resolve()
+legacy = sys.argv[1:] == ["--legacy"]
+rng = random.Random(71393)
+values = ["".join(rng.choices(string.ascii_letters + string.digits, k=36)) for _ in range(120)]
+
+
+def check(ok):
+    if not ok:
+        raise RuntimeError("فشل التحقق من عينة إدارة النتائج")
+
+
+def run(action):
+    args = (["scan", "."] if legacy else
+            ["baseline", action, "--store", str(store), "."])
+    with tempfile.TemporaryFile() as output:
+        start = time.monotonic()
+        p = subprocess.Popen([binary, *args], cwd=root, stdout=output, stderr=subprocess.STDOUT)
+        _, status, usage = os.wait4(p.pid, 0)
+        p.returncode = os.waitstatus_to_exitcode(status)
+        elapsed = time.monotonic() - start
+        output.seek(0)
+        wire = output.read()
+    check(p.returncode == 1 and all(v.encode() not in wire for v in values))
+    report = json.loads(wire)
+    check(report["complete"])
+    return report, total / elapsed / 1e6, usage.ru_maxrss
+
+
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp) / "project"
+    root.mkdir()
+    store = Path(temp) / "state"
+    total = 0
+    expected = {}
+    for i in range(80):
+        rows = []
+        for j in range(50):
+            n = (i * 31 + j) % 100
+            expected[i + 1, len(rows) + 1] = n
+            rows.append(("password=" if i % 2 else "Bearer ") + values[n])
+            rows.append("checksum=" + values[n])
+        payload = ("\n".join(rows) + "\n" + "ordinary line\n" * 5000).encode()
+        (root / f"{i:04d}").write_bytes(payload)
+        total += len(payload)
+    if not legacy:
+        check(subprocess.run([binary, "baseline", "init", "--store", str(store)],
+                             cwd=root, capture_output=True).returncode == 0)
+    rounds = [run("scan") for _ in range(3)]
+    r = rounds[-1][0]
+    print(total, "بايت، وسيط السرعة والذاكرة", *(round(statistics.median(x[i] for x in rounds), 2) for i in (1, 2)))
+    if legacy:
+        items = r["findings"]
+        hits = {(x["file"], x["line"]) for x in items}
+    else:
+        items = [(g["secretId"], x) for g in r["groups"] for x in g["locations"]]
+        hits = {(x["fileId"], x["line"]) for _, x in items}
+        check(r["raw"] == r["occurrences"] == len(items) and r["unique"] == 100)
+    tp = len(hits & expected.keys())
+    fp = len(hits - expected.keys())
+    fn = len(expected) - tp
+    tn = 4000 - fp
+    print(len(items), f"TP={tp} TN={tn} FP={fp} FN={fn} Precision={tp/(tp+fp):.2%}",
+          f"Recall={tp/(tp+fn):.2%} F1={2*tp/(2*tp+fp+fn):.2%}")
+    check(tp == tn == 4000 and fp == fn == 0)
+    if not legacy:
+        assigned, origins = {}, {}
+        for identity, loc in items:
+            n = expected[loc["fileId"], loc["line"]]
+            assigned.setdefault(n, set()).add(identity)
+            origins.setdefault(identity, set()).add(n)
+        merged = sum(len(v) > 1 for v in origins.values())
+        split = sum(len(v) > 1 for v in assigned.values())
+        print("الهويات والدمج الخاطئ والانقسام", len(origins), merged, split)
+        check(merged == split == 0)
+        run("create")
+        (root / "extra").write_text("\n".join("password=" + v for v in values[100:]))
+        report = run("compare")[0]
+        fresh = {g["secretId"] for g in report["groups"] if g["status"] == "new"}
+        known = {g["secretId"] for g in report["groups"] if g["status"] == "known"}
+        check(known == origins.keys() and len(fresh) == 20 and not fresh & known)
+        check(all(x["fileId"] == 81 for g in report["groups"] if g["status"] == "new" for x in g["locations"]))
+        print("الجديدة", len(fresh), "المعروفة", len(known))

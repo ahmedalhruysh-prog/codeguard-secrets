@@ -16,6 +16,9 @@ import (
 )
 
 type Options struct {
+	// تشتق جهة موثوقة معرّفاً دون الاحتفاظ بالمسار المستعار.
+	OnCommit                         func(string)        `json:"-"`
+	FileToken                        func([]byte) string `json:"-"`
 	All                              bool
 	Branch, Tag, Range, Since        string
 	Workers, MaxCommits, MaxFindings int

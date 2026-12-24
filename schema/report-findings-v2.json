@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "تقرير الهويات والمواضع والاستثناءات",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "scope",
+    "mode",
+    "complete",
+    "errors",
+    "raw",
+    "unique",
+    "occurrences",
+    "unidentified",
+    "new",
+    "known",
+    "suppressed",
+    "active",
+    "expired",
+    "unobserved",
+    "groups",
+    "coverage",
+    "absenceEvaluated"
+  ],
+  "properties": {
+    "version": {
+      "const": "findings-2"
+    },
+    "scope": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "mode": {
+      "enum": [
+        "worktree",
+        "git",
+        "both"
+      ]
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "errors": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z.]+(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "raw": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unique": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "occurrences": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unidentified": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "new": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "known": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "suppressed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "active": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expired": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unobserved": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+      },
+      "maxItems": 10000,
+      "uniqueItems": true
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      },
+      "maxItems": 10000
+    },
+    "coverage": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "absenceEvaluated": {
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "severity",
+        "confidence"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "fileId",
+        "fileToken",
+        "line",
+        "locationId",
+        "rule",
+        "severity",
+        "confidence",
+        "evidence",
+        "locationStatus"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "worktree",
+            "head",
+            "history"
+          ]
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})(?![\\s\\S])"
+        },
+        "fileId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fileToken": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "locationId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/classification"
+          },
+          "minItems": 1
+        },
+        "exception": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "locationStatus": {
+          "enum": [
+            "previous",
+            "new",
+            "unknown"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "source": {
+            "const": "worktree"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "commit"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "commit"
+        ]
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "presence",
+        "locations"
+      ],
+      "properties": {
+        "secretId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "status": {
+          "enum": [
+            "new",
+            "known",
+            "observed",
+            "unidentified"
+          ]
+        },
+        "presence": {
+          "enum": [
+            "current",
+            "historical",
+            "unknown"
+          ]
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/location"
+          },
+          "maxItems": 10000,
+          "minItems": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "unidentified"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "secretId"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "secretId"
+        ]
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "complete": {
+        "const": false
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "unobserved": {
+        "maxItems": 0
+      },
+      "errors": {
+        "minProperties": 1
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "errors": {
+        "maxProperties": 0
+      }
+    }
+  }
+}

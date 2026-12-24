@@ -11,3 +11,5 @@
 !discovery/*.go
 !gitscan/
 !gitscan/*.go
+!findings/
+!findings/*.go

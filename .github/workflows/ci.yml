@@ -59,4 +59,5 @@ jobs:
           cache: false
       - run: git version
       - run: go test -count=1 -v ./gitscan
-      - run: go test -count=1 -run TestHistory ./cmd/codeguard
+      - run: go test -count=1 -v ./findings
+      - run: go test -count=1 -run "TestHistory|TestBaseline" ./cmd/codeguard

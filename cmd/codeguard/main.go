@@ -18,7 +18,7 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help\n" + historyUsage
+const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help\n" + historyUsage + "\n" + baselineUsage
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
@@ -34,6 +34,9 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			fmt.Fprintln(out, "codeguard 0.4.0")
 			return 0
 		}
+	}
+	if len(args) > 0 && args[0] == "baseline" {
+		return baseline(args[1:], out, diag)
 	}
 	if len(args) > 0 && args[0] == "git" {
 		return history(args[1:], out, diag, engine)

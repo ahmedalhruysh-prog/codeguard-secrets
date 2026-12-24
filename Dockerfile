@@ -6,6 +6,7 @@ COPY scan/ scan/
 COPY discovery/ discovery/
 COPY detectors/ detectors/
 COPY gitscan/ gitscan/
+COPY findings/ findings/
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /codeguard ./cmd/codeguard
 
 FROM alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5 AS git
