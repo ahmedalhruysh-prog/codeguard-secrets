@@ -9,7 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
+
 	"regexp"
 	"strconv"
 	"strings"
@@ -73,93 +73,18 @@ func (o Options) Valid() bool {
 var invalid = errors.New("تعذّر التحقق من بيانات Git المحلية")
 
 type repo struct {
-	ctx       context.Context
-	root, dir string
-}
-
-func open(ctx context.Context, root string) (repo, error) {
-	root, err := filepath.Abs(root)
-	if err != nil {
-		return repo{}, invalid
-	}
-	r := repo{ctx, root, ".git"}
-	if fi, e := os.Lstat(filepath.Join(root, r.dir)); os.IsNotExist(e) {
-		r.dir = "."
-	} else if e != nil || !fi.IsDir() {
-		return repo{}, invalid
-	}
-	// نرفض مخازن الكائنات البديلة والمراجع إلى مجلدات عمل خارجية.
-	for _, name := range []string{"HEAD", "objects", "refs", "config", "packed-refs", "shallow", "commondir", "info", "objects/info", "objects/info/alternates", "objects/pack", "info/grafts"} {
-		fi, e := os.Lstat(filepath.Join(root, r.dir, name))
-		if os.IsNotExist(e) && name != "HEAD" && name != "objects" && name != "refs" {
-			continue
-		}
-		if e != nil || name == "commondir" || name == "objects/info/alternates" || name == "info/grafts" {
-			return repo{}, invalid
-		}
-		switch name {
-		case "objects", "refs", "info", "objects/info", "objects/pack":
-			if !fi.IsDir() {
-				return repo{}, invalid
-			}
-		default:
-			if !fi.Mode().IsRegular() {
-				return repo{}, invalid
-			}
-		}
-	}
-	// نفحص أنواع الملفات على دفعات حتى لا يصل Git إلى أنبوب أو رابط داخل مخزن الكائنات.
-	budget := 500000
-	for _, name := range []string{"objects", "refs"} {
-		if err := checkDir(ctx, filepath.Join(root, r.dir, name), 0, &budget); err != nil {
-			return repo{}, invalid
-		}
-	}
-	return r, nil
-}
-
-func checkDir(ctx context.Context, path string, depth int, budget *int) error {
-	if depth > 64 {
-		return invalid
-	}
-	d, err := os.Open(path)
-	if err != nil {
-		return invalid
-	}
-	defer d.Close()
-	for {
-		if ctx.Err() != nil {
-			return invalid
-		}
-		files, err := d.ReadDir(128)
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return invalid
-		}
-		*budget -= len(files)
-		if *budget < 0 {
-			return invalid
-		}
-		for _, item := range files {
-			if item.IsDir() {
-				if checkDir(ctx, filepath.Join(path, item.Name()), depth+1, budget) != nil {
-					return invalid
-				}
-			} else if !item.Type().IsRegular() {
-				return invalid
-			}
-		}
-	}
+	ctx           context.Context
+	root, objects string
+	empty         bool
 }
 
 // لا نورّث إعدادات Git أو بيانات المصادقة من البيئة. جميع الوسائط الديناميكية محصورة.
 func (r repo) command(args ...string) *exec.Cmd {
-	fixed := []string{"--no-pager", "--no-lazy-fetch", "--no-replace-objects", "--git-dir=" + r.dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.commitGraph=false", "-c", "core.multiPackIndex=false", "-c", "protocol.allow=never", "-c", "log.showSignature=false", "-c", "core.deltaBaseCacheLimit=8m"}
+	fixed := []string{"--no-pager", "--no-lazy-fetch", "--no-replace-objects", "--git-dir=.", "-c", "core.hooksPath=disabled-hooks", "-c", "core.fsmonitor=false", "-c", "core.commitGraph=false", "-c", "core.multiPackIndex=false", "-c", "protocol.allow=never", "-c", "log.showSignature=false", "-c", "core.deltaBaseCacheLimit=8m"}
 	c := exec.CommandContext(r.ctx, "git", append(fixed, args...)...)
 	c.Dir = r.root
-	c.Env = []string{"LC_ALL=C", "TZ=UTC", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_ALLOC_LIMIT=128m", "GIT_PROTOCOL_FROM_USER=0", "GIT_PAGER=cat"}
+	c.Env = []string{"LC_ALL=C", "TZ=UTC", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_OBJECT_DIRECTORY=" + r.objects, "GIT_ATTR_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_ALLOC_LIMIT=128m", "GIT_PROTOCOL_FROM_USER=0", "GIT_PAGER=cat"}
+	prepare(c)
 	return c
 }
 
@@ -179,7 +104,7 @@ func (r repo) stream(args []string, read func(*bufio.Reader) error) error {
 	}
 	err = read(bufio.NewReaderSize(pipe, 8192))
 	if err != nil {
-		_ = c.Process.Kill()
+		_ = c.Cancel()
 	}
 	if (c.Wait() != nil || bool(warning)) && err == nil {
 		return invalid
@@ -215,20 +140,11 @@ func (r repo) revisions(o Options) ([]string, error) {
 	case o.Range != "":
 		args = append(args, o.Range)
 	default:
-		id, e := r.small("rev-parse", "--verify", "HEAD^{commit}")
-		if e != nil {
-			// نقبل رأساً رمزياً غير مولود فقط إذا لم توجد أي مراجع.
-			head, e := r.small("symbolic-ref", "HEAD")
-			refs, err := r.small("for-each-ref", "--count=1", "--format=%(objectname)")
-			if e == nil && err == nil && strings.HasPrefix(head, "refs/heads/") && refs == "" {
-				return nil, nil
-			}
-			return nil, invalid
+		if r.empty {
+			return nil, nil
 		}
-		if !oid.MatchString(id) {
-			return nil, invalid
-		}
-		args = append(args, id)
+		args = append(args, "HEAD")
+
 	}
 	return append(args, "--"), nil
 }
@@ -249,6 +165,11 @@ func parseEntry(row []byte) (entry, error) {
 		return entry{}, invalid
 	}
 	switch f[0] {
+	case "040000":
+		if f[1] != "tree" {
+			return entry{}, invalid
+		}
+		return entry{id: f[2], skip: "tree"}, nil
 	case "160000":
 		return entry{skip: "submodule"}, nil
 	case "120000":

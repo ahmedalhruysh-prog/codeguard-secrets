@@ -25,7 +25,7 @@ func (p project) git(args ...string) string {
 	p.Helper()
 	c := exec.Command("git", args...)
 	c.Dir = p.root
-	c.Env = []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_DATE=2025-03-01T00:00:00Z", "GIT_COMMITTER_DATE=2025-03-01T00:00:00Z", "PATH=" + os.Getenv("PATH")}
+	c.Env = []string{"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_DATE=2025-03-01T00:00:00Z", "GIT_COMMITTER_DATE=2025-03-01T00:00:00Z", "PATH=" + os.Getenv("PATH")}
 	out, err := c.Output()
 	if err != nil {
 		p.Fatal("فشل إعداد مستودع الاختبار", args[0])
@@ -172,7 +172,7 @@ func TestPartial(t *testing.T) {
 		t.Fatal("الإلغاء")
 	}
 	shallow := project{t, t.TempDir()}
-	shallow.git("clone", "--depth=1", "file://"+p.root, ".")
+	shallow.git("clone", "--depth=1", "--no-local", filepath.ToSlash(p.root), ".")
 	if s := shallow.scan(Defaults()); s.Complete || s.Errors["shallow"] == 0 {
 		t.Fatal("تاريخ ضحل")
 	}
@@ -190,15 +190,14 @@ func TestIsolation(t *testing.T) {
 	p := create(t)
 	p.write("a", "password="+secret)
 	p.write(".gitattributes", "a filter=unsafe diff=unsafe")
-	if os.Symlink("/dev/null", filepath.Join(p.root, "link")) != nil {
-		t.Fatal("إعداد رابط")
-	}
 	p.commit()
+	p.git("update-index", "--add", "--cacheinfo", "120000,"+p.git("rev-parse", "HEAD:a")+",link")
+	p.git("commit", "-qm", "link")
 	for _, name := range []string{"filter.unsafe.smudge", "diff.unsafe.textconv", "core.fsmonitor", "core.alternateRefsCommand"} {
 		p.git("config", name, "touch unexpected")
 	}
 	t.Setenv("GIT_DIR", "invalid")
-	if s := p.scan(Defaults()); !s.Complete || s.Excluded["symlink"] != 1 || len(s.Findings) != 1 {
+	if s := p.scan(Defaults()); !s.Complete || s.Excluded["symlink"] != 1 || len(s.Findings) != 2 {
 		t.Fatal("العزل")
 	}
 	if _, err := os.Stat(filepath.Join(p.root, "unexpected")); !os.IsNotExist(err) {
@@ -248,7 +247,7 @@ func TestMissingPromisor(t *testing.T) {
 	// حتى وجود مستودع محلي متاح للنقل لا يجيز جلب كائن مفقود.
 	origin := filepath.Join(t.TempDir(), "source")
 	p.git("clone", "--bare", "--no-local", p.root, origin)
-	p.git("config", "remote.origin.url", "file://"+origin)
+	p.git("config", "remote.origin.url", filepath.ToSlash(origin))
 	p.git("config", "remote.origin.promisor", "true")
 	id := p.git("rev-parse", "HEAD:a")
 	path := filepath.Join(p.root, ".git", "objects", id[:2], id[2:])

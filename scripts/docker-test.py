@@ -63,9 +63,21 @@ with tempfile.TemporaryDirectory() as directory:
     result = subprocess.run([
         "docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
         "--mount", f"type=bind,src={root},dst=/project,readonly", "-w", "/project",
-        image, "git", "--all", "."
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m", image, "git", "--all", "."
     ], capture_output=True, timeout=30)
     check(result.returncode == 1 and b"synthetic-canary" not in result.stdout + result.stderr)
     report = json.loads(result.stdout)
     check(report["complete"] and report["objects"] == len(report["findings"]) == 1)
-print("نجح فحص السجل دون شبكة أو صلاحية كتابة")
+
+    # نقطة تركيب داخل مجلد الكائنات حتى عندما يكون الجهاز واحداً.
+    with tempfile.TemporaryDirectory() as external:
+        Path(external).chmod(0o755)
+        result = subprocess.run([
+            "docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
+            "--mount", f"type=bind,src={root},dst=/project,readonly",
+            "--mount", f"type=bind,src={external},dst=/project/.git/objects/info,readonly",
+            "-w", "/project", image, "git", "."
+        ], capture_output=True, timeout=30)
+        check(result.returncode == 2 and json.loads(result.stdout)["errors"].get("repository"))
+print("نجح رفض التركيب داخل مخزن Git")

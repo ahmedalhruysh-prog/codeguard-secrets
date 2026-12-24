@@ -3,12 +3,13 @@ package gitscan
 import (
 	"bufio"
 	"context"
-	"crypto/sha1"
+
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"hash"
+
 	"io"
+	"os"
 	"os/exec"
 	"strconv"
 	"sync"
@@ -73,7 +74,7 @@ func (r repo) startBatch() (*batch, error) {
 
 func (b *batch) close() {
 	b.input.Close()
-	_ = b.cmd.Process.Kill()
+	_ = b.cmd.Cancel()
 	_ = b.cmd.Wait()
 }
 
@@ -94,16 +95,12 @@ func (b *batch) inspect(ctx context.Context, j *blob, e Engine, limit int) error
 	if _, err := io.WriteString(b.input, j.id+"\n"); err != nil {
 		return invalid
 	}
-	header, err := b.output.ReadString('\n')
-	if err != nil || header != j.id+" blob "+strconv.FormatInt(j.size, 10)+"\n" {
+	header, err := b.output.ReadSlice('\n')
+	if err != nil || string(header) != j.id+" blob "+strconv.FormatInt(j.size, 10)+"\n" {
 		return invalid
 	}
 	// نتحقق من تطابق هوية الكائن وفق صيغة المستودع دون نشر تجزئة المحتوى.
-	var h hash.Hash = sha256.New()
-	if len(j.id) == 40 {
-		h = sha1.New()
-	}
-	fmt.Fprintf(h, "blob %d%c", j.size, 0)
+	h := objectHash(j.id, "blob", j.size)
 	src := reader{ctx, &io.LimitedReader{R: io.TeeReader(b.output, h), N: j.size}}
 	defer func() { j.read = j.size - src.N }()
 	err = e.ScanTo(src, "", func(f scan.Finding) bool {
@@ -165,11 +162,14 @@ type location struct {
 type walk struct {
 	repo
 	*Report
-	opts     Options
-	jobs     chan *blob
-	cache    map[string]*blob
-	pending  []location
-	reserved int64
+	opts          Options
+	jobs          chan *blob
+	cache         map[string]*blob
+	pending       []location
+	reserved      int64
+	meta          *batch
+	trees         map[string]bool
+	metaRemaining int64
 }
 
 var stop = errors.New("بلوغ حد الفحص")
@@ -212,8 +212,11 @@ func (w *walk) flush() error {
 }
 
 func (w *walk) tree(id string) error {
+	if err := w.verify(id, "commit"); err != nil {
+		return err
+	}
 	number := 0
-	return w.stream([]string{"ls-tree", "-rlz", id, "--"}, func(b *bufio.Reader) error {
+	return w.stream([]string{"ls-tree", "-rltz", id, "--"}, func(b *bufio.Reader) error {
 		for {
 			row, err := b.ReadSlice(0)
 			if err == io.EOF && len(row) == 0 {
@@ -229,6 +232,12 @@ func (w *walk) tree(id string) error {
 			item, err := parseEntry(row)
 			if err != nil {
 				return err
+			}
+			if item.skip == "tree" {
+				if err := w.verify(item.id, "tree"); err != nil {
+					return err
+				}
+				continue
 			}
 			number++
 			w.Entries++
@@ -289,6 +298,11 @@ func Scan(ctx context.Context, root string, e Engine, o Options) (out Report) {
 		out.fail("repository")
 		return
 	}
+	defer os.RemoveAll(r.root)
+	if r.validateHead() != nil {
+		out.fail("revision")
+		return
+	}
 	shallow, err := r.small("rev-parse", "--is-shallow-repository")
 	if err != nil {
 		out.fail("repository")
@@ -305,7 +319,13 @@ func Scan(ctx context.Context, root string, e Engine, o Options) (out Report) {
 	if args == nil {
 		return
 	}
-	w := walk{repo: r, Report: &out, opts: o, cache: make(map[string]*blob), jobs: make(chan *blob, o.Workers)}
+	meta, err := r.startBatch()
+	if err != nil {
+		out.fail("history")
+		return
+	}
+	defer meta.close()
+	w := walk{meta: meta, trees: map[string]bool{}, metaRemaining: 256 << 20, repo: r, Report: &out, opts: o, cache: make(map[string]*blob), jobs: make(chan *blob, o.Workers)}
 	var group sync.WaitGroup
 	for range o.Workers {
 		group.Go(func() { r.worker(e, o.MaxFindings, w.jobs) })
