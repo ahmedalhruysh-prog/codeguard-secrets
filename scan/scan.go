@@ -20,7 +20,18 @@ type Detector interface {
 	Match(line []byte) bool
 }
 
+// بيانات الإدارة اختيارية ولا تدخل عقود التقارير السابقة.
+type Classification struct {
+	Rule       string `json:"rule"`
+	Severity   string `json:"severity"`
+	Confidence string `json:"confidence"`
+}
+type Proof struct {
+	ID       string
+	Evidence []Classification
+}
 type Finding struct {
+	Proof       *Proof  `json:"-"`
 	Path        *string `json:"path"`
 	Severity    string  `json:"severity"`
 	Confidence  string  `json:"confidence"`
@@ -90,6 +101,7 @@ func fingerprint(path, rule string, line int) string {
 // يستقبل المحلل سطراً مستعاراً ويعيد بيانات وصفية فقط.
 // إذا كان Limits غير صفري فهذا إشعار للمحرك ولا يمثل نتيجة.
 type Match struct {
+	Proof                      *Proof `json:"-"`
 	Rule, Severity, Confidence string
 	Limits                     Limits
 }
@@ -184,7 +196,7 @@ func streamLines(r io.Reader, path string, emit func(Finding) bool, rules Lines,
 						location = fmt.Sprintf("%s#%d", m.Rule, n)
 					}
 				}
-				if !emit(Finding{Rule: m.Rule, Line: n, Path: source, Severity: m.Severity, Confidence: m.Confidence, Fingerprint: fingerprint(path, location, n)}) {
+				if !emit(Finding{Proof: m.Proof, Rule: m.Rule, Line: n, Path: source, Severity: m.Severity, Confidence: m.Confidence, Fingerprint: fingerprint(path, location, n)}) {
 					return ErrLimit
 				}
 			}

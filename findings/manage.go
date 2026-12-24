@@ -1,0 +1,287 @@
+package findings
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/discovery"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/gitscan"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
+)
+
+type Options struct {
+	Mode                 string
+	Workers, MaxFindings int
+	Allowlist, RuleWide  bool
+}
+type Exception struct {
+	Fingerprint string `json:"fingerprint,omitempty"`
+	LocationID  string `json:"locationId,omitempty"`
+	Rule        string `json:"rule,omitempty"`
+	FileToken   string `json:"fileToken,omitempty"`
+	Reason      string `json:"reason"`
+	Expires     string `json:"expires"`
+}
+type policy struct {
+	Version string      `json:"version"`
+	Scope   string      `json:"scope"`
+	Entries []Exception `json:"entries"`
+}
+type Location struct {
+	Source     string `json:"source"`
+	Commit     string `json:"commit,omitempty"`
+	File       int    `json:"fileId"`
+	FileToken  string `json:"fileToken"`
+	Line       int    `json:"line"`
+	LocationID string `json:"locationId"`
+	scan.Classification
+	Evidence  []scan.Classification `json:"evidence"`
+	Exception int                   `json:"exception,omitempty"`
+}
+type Group struct {
+	SecretID  string     `json:"secretId,omitempty"`
+	Status    string     `json:"status"`
+	Presence  string     `json:"presence"`
+	Locations []Location `json:"locations"`
+}
+type Report struct {
+	Version      string         `json:"version"`
+	Scope        string         `json:"scope"`
+	Mode         string         `json:"mode"`
+	Complete     bool           `json:"complete"`
+	Errors       map[string]int `json:"errors"`
+	Raw          int            `json:"raw"`
+	Unique       int            `json:"unique"`
+	Occurrences  int            `json:"occurrences"`
+	Unidentified int            `json:"unidentified"`
+	New          int            `json:"new"`
+	Known        int            `json:"known"`
+	Suppressed   int            `json:"suppressed"`
+	Active       int            `json:"active"`
+	Expired      int            `json:"expired"`
+	Unobserved   []string       `json:"unobserved"`
+	Groups       []Group        `json:"groups"`
+}
+
+var ruleID = regexp.MustCompile("^[a-z][a-z0-9-]{0,63}$")
+
+func (s *Store) exceptions(scope string, wide bool, now time.Time) ([]Exception, int, error) {
+	data, err := s.read("allowlist.json", 256<<10)
+	var p policy
+	if err != nil || strict(data, &p) != nil || p.Version != "allowlist-1" || p.Scope != scope || p.Entries == nil || len(p.Entries) > 512 {
+		return nil, 0, invalid
+	}
+	expired := 0
+	for i, x := range p.Entries {
+		switch x.Reason {
+		case "false-positive", "synthetic", "accepted-risk":
+		default:
+			return nil, 0, invalid
+		}
+		if x.Fingerprint != "" && !digest.MatchString(x.Fingerprint) || x.Rule != "" && !ruleID.MatchString(x.Rule) || x.FileToken != "" && !digest.MatchString(x.FileToken) {
+			return nil, 0, invalid
+		}
+		if x.LocationID != "" && (x.Fingerprint == "" || !digest.MatchString(x.LocationID)) {
+			return nil, 0, invalid
+		}
+		if x.Fingerprint == "" && (x.Rule == "" || x.FileToken == "" && !wide) {
+			return nil, 0, invalid
+		}
+		expiry, err := time.Parse(time.DateOnly, x.Expires)
+		if err != nil {
+			return nil, 0, invalid
+		}
+		if !now.Before(expiry) {
+			expired++
+			p.Entries[i] = Exception{}
+		}
+	}
+	return p.Entries, expired, nil
+}
+
+func exceptionIndex(list []Exception, id string, l Location) int {
+	for i, x := range list {
+		if x.Reason == "" || x.LocationID != "" && x.LocationID != l.LocationID || x.Fingerprint != "" && x.Fingerprint != id || x.FileToken != "" && x.FileToken != l.FileToken {
+			continue
+		}
+		if x.Rule != "" {
+			// لا يحجب استثناء قاعدة منفردة دليلاً من قاعدة أخرى.
+			if slices.ContainsFunc(l.Evidence, func(c scan.Classification) bool { return c.Rule != x.Rule }) {
+				continue
+			}
+		}
+		return i + 1
+	}
+	return 0
+}
+
+type collector struct {
+	*Report
+	store      *Store
+	seen       map[string]int
+	known      []string
+	exceptions []Exception
+}
+
+func (c *collector) add(f scan.Finding, source, commit, token string, file int) {
+	proof := f.Proof
+	if proof == nil || token == "" {
+		c.Complete = false
+		c.Errors["identity"]++
+		return
+	}
+	id := proof.ID
+	i, ok := c.seen[id]
+	if !ok {
+		i = len(c.Groups)
+		g := Group{SecretID: id, Status: "observed", Presence: "unknown"}
+		if id == "" {
+			c.Unidentified++
+			g.Status = "unidentified"
+		} else {
+			c.Unique++
+			c.seen[id] = i
+			if c.known != nil {
+				if _, found := slices.BinarySearch(c.known, id); found {
+					g.Status = "known"
+					c.Known++
+				} else {
+					g.Status = "new"
+					c.New++
+				}
+			}
+		}
+		c.Groups = append(c.Groups, g)
+	}
+	g := &c.Groups[i]
+	if source != "history" {
+		g.Presence = "current"
+	}
+	position := strings.Join([]string{source, commit, token, f.Fingerprint}, "\x00")
+	loc := Location{Source: source, Commit: commit, File: file, FileToken: token, Line: f.Line,
+		LocationID:     c.store.token("position", []byte(position)),
+		Classification: scan.Classification{Rule: f.Rule, Severity: f.Severity, Confidence: f.Confidence}, Evidence: proof.Evidence}
+	loc.Exception = exceptionIndex(c.exceptions, id, loc)
+	if loc.Exception != 0 {
+		c.Suppressed++
+	} else if g.Status != "known" {
+		c.Active++
+	}
+	c.Raw += len(proof.Evidence)
+	c.Occurrences++
+	g.Locations = append(g.Locations, loc)
+}
+
+func (c *collector) coverage(source string, complete bool, failures map[string]int) {
+	if !complete {
+		c.Complete = false
+	}
+	for reason, count := range failures {
+		c.Errors[source+"."+reason] += count
+	}
+}
+
+// Run يعتمد على جذر العمل الحالي كي لا تُفسّر أسماء يزوّدها المشروع كمسارات تحكم.
+func (s *Store) Run(ctx context.Context, action string, o Options) (Report, error) {
+	root, err := os.Getwd()
+	if err != nil || !safeDir(root) || !outside(s.root.Name(), root) || o.MaxFindings < 1 || o.MaxFindings > scan.MaxFindings || o.Workers < 1 || o.Workers > 8 || o.RuleWide && !o.Allowlist {
+		return Report{}, invalid
+	}
+	if o.Mode != "worktree" && o.Mode != "git" && o.Mode != "both" {
+		return Report{}, invalid
+	}
+	if action != "scan" && action != "create" && action != "compare" {
+		return Report{}, invalid
+	}
+	// يرتبط النطاق بسياسة القواعد والجذر والمصدر. لا يغيّر عدد العمال مجموعة الملفات.
+	rootIdentity, err := rootID()
+	if err != nil {
+		return Report{}, invalid
+	}
+	scope := s.token("scope", []byte("detectors-1\x00"+o.Mode+"\x00"+filepath.Clean(root)+"\x00"+rootIdentity))
+	r := Report{Version: "findings-1", Scope: scope, Mode: o.Mode, Complete: true, Errors: map[string]int{}, Groups: []Group{}, Unobserved: []string{}}
+	c := collector{Report: &r, store: s, seen: map[string]int{}}
+	if action == "compare" {
+		b, e := s.Load()
+		if e != nil || b.Scope != scope {
+			return Report{}, invalid
+		}
+		c.known = b.IDs
+	}
+	if o.Allowlist {
+		c.exceptions, r.Expired, err = s.exceptions(scope, o.RuleWide, time.Now().UTC())
+		if err != nil {
+			return Report{}, invalid
+		}
+	}
+	engine := detectors.Managed(derive(s.key, "secret", nil))
+	fileToken := func(p []byte) string { return s.token("file", p) }
+	if o.Mode != "git" {
+		dir, e := discovery.Open(".")
+		if e != nil {
+			return Report{}, invalid
+		}
+		defer dir.Close()
+		files := map[int]string{}
+		d := discovery.Defaults()
+		d.Workers = o.Workers
+		d.MaxFindings = o.MaxFindings
+		d.NoCodeguardIgnore = true
+		d.OnFile = func(i int, p string) { files[i] = fileToken([]byte(p)) }
+		tree, e := discovery.Scan(ctx, dir, engine, d)
+		if e != nil {
+			return Report{}, invalid
+		}
+		c.coverage("worktree", tree.Complete, tree.Errors)
+		for _, x := range tree.Findings {
+			c.add(x.Finding, "worktree", "", files[x.File], x.File)
+		}
+	}
+	if o.Mode != "worktree" {
+		d := gitscan.Defaults()
+		d.All = true
+		d.FileToken = fileToken
+		d.Workers = o.Workers
+		d.MaxFindings = max(1, o.MaxFindings-r.Occurrences)
+		history := gitscan.Scan(ctx, root, engine, d)
+		c.coverage("git", history.Complete, history.Errors)
+		for _, x := range history.Findings {
+			if r.Occurrences >= o.MaxFindings {
+				r.Complete = false
+				r.Errors["git.findings"]++
+				break
+			}
+			source := "history"
+			if x.Commit == history.Head {
+				source = "head"
+			}
+			c.add(x.Finding, source, x.Commit, x.FileToken, x.File)
+		}
+	}
+	if ctx.Err() != nil {
+		r.Complete = false
+		r.Errors["cancelled"]++
+	}
+	if r.Complete {
+		for i, g := range r.Groups {
+			if g.Presence == "unknown" && g.SecretID != "" {
+				r.Groups[i].Presence = "historical"
+			}
+		}
+		for _, id := range c.known {
+			if _, ok := c.seen[id]; !ok {
+				r.Unobserved = append(r.Unobserved, id)
+			}
+		}
+		if action == "create" && s.save(r) != nil {
+			return Report{}, invalid
+		}
+	}
+	return r, nil
+}

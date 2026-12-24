@@ -120,3 +120,46 @@ with tempfile.TemporaryDirectory() as directory:
             for field in [{"path": "name"}, {"commit": "bad"}, {"fileId": 0}, {"value": "x"}]:
                 check(not history.is_valid(dict(report, findings=[dict(hit, **field)])))
 print("نجح التحقق من مخطط سجل Git وحجب البيانات")
+
+# العقود الجديدة مستقلة عن إصدارات الفحص السابقة.
+def contract(name):
+    schema = json.loads(Path(__file__).with_name(name + "-v1.json").read_text())
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
+managed = contract("report-findings")
+saved = contract("baseline")
+policy = contract("allowlist")
+with tempfile.TemporaryDirectory() as directory:
+    project = Path(directory) / "project"
+    project.mkdir()
+    store = Path(directory) / "local"
+
+    def execute(action, code, *options):
+        args = [str(Path(sys.argv[1]).resolve()), "baseline", action, "--store", str(store), *options]
+        p = subprocess.run(args, cwd=project, capture_output=True, timeout=20)
+        check(p.returncode == code and all(v not in p.stdout + p.stderr for v in
+              [b"synthetic-canary", b"private-name", b"second-canary"]))
+        return p.stdout
+
+    execute("init", 0)
+    (project / "private-name").write_text("password=synthetic-canary\npassword=second-canary")
+    partial = json.loads(execute("create", 2, "--max-findings", "1"))
+    check(managed.is_valid(partial) and not partial["complete"] and not (store / "baseline.json").exists())
+    r = json.loads(execute("create", 1))
+    check(managed.is_valid(r) and r["unique"] == 2 and not managed.is_valid(dict(r, rawSecret="x")))
+    b = json.loads(execute("show", 0))
+    check(saved.is_valid(b) and not saved.is_valid(dict(b, version="baseline-2")))
+    execute("validate", 0)
+    a = {"version": "allowlist-1", "scope": r["scope"], "entries": [
+        {"fingerprint": b["ids"][0], "reason": "synthetic", "expires": "2099-01-01"}]}
+    check(policy.is_valid(a) and not policy.is_valid(dict(a, entries=[{}])))
+    control = store / "allowlist.json"
+    control.write_text(json.dumps(a))
+    control.chmod(0o600)
+    compared = json.loads(execute("compare", 0, "--allowlist"))
+    check(managed.is_valid(compared) and compared["known"] == 2 and compared["suppressed"] == 1)
+    control.write_text('{"raw":"synthetic-canary"}')
+    execute("compare", 2, "--allowlist")
+print("نجحت مخططات إدارة النتائج وخط الأساس والاستثناءات")

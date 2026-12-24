@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"math"
 	"regexp"
@@ -29,6 +30,21 @@ var identifier = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // يبني سجلاً ثابتاً مرة واحدة. تضاف القواعد المتخصصة قبل القواعد العامة.
 func New(extra ...Rule) (scan.Analyzer, error) {
+	var key [32]byte
+	rand.Read(key[:])
+	return compile(key, false, extra...)
+}
+
+// Managed يتلقى مفتاحاً مشتقاً مخصصاً للمقارنة فقط، ولا يصدّر القيم.
+func Managed(key [32]byte) scan.Analyzer {
+	a, err := compile(key, true)
+	if err != nil {
+		panic("خطأ في قواعد الكشف")
+	}
+	return a
+}
+
+func compile(key [32]byte, managed bool, extra ...Rule) (scan.Analyzer, error) {
 	var rules []compiled
 	seen := map[string]bool{"high-entropy": true}
 	for _, r := range append(append(slices.Clone(extra), builtins()...), assignmentRule()) {
@@ -44,14 +60,11 @@ func New(extra ...Rule) (scan.Analyzer, error) {
 		r.Hint = strings.ToLower(r.Hint)
 		rules = append(rules, compiled{r, re})
 	}
-	// مفتاح محلي مؤقت للمقارنة فقط، لا يدخل في بصمة التقرير.
-	var key [32]byte
-	rand.Read(key[:])
 	return func(line []byte) []scan.Match {
 		if len(line) < 8 && len(extra) == 0 {
 			return nil
 		}
-		a := analysis{key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
+		a := analysis{managed: managed, key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
 		a.inspect(line, 0)
 		if a.limits != 0 {
 			a.matches = append(a.matches, scan.Match{Limits: a.limits})
@@ -84,9 +97,15 @@ func Entropy(data []byte) float64 {
 	return h
 }
 
+type slot struct {
+	tag           [32]byte
+	frame, offset int
+}
 type analysis struct {
+	managed          bool
+	frames           int
 	key              *[32]byte
-	seen             map[[32]byte]winner
+	seen             map[slot]winner
 	limits           scan.Limits
 	custom           int
 	rules            []compiled
@@ -119,7 +138,7 @@ func specificity(id string, custom bool, score int) int {
 	return 4
 }
 
-func (a *analysis) add(id, severity string, score int, value []byte, custom bool) {
+func (a *analysis) add(id, severity string, score int, value []byte, custom bool, frame, offset int) {
 	if score < 35 {
 		return
 	}
@@ -135,7 +154,21 @@ func (a *analysis) add(id, severity string, score int, value []byte, custom bool
 	mac.Sum(tag[:0])
 	best := winner{len(a.matches), specificity(id, custom, score), score}
 	hit := scan.Match{Rule: id, Severity: severity, Confidence: confidence}
-	if prior, ok := a.seen[tag]; ok {
+	pos := slot{tag: tag}
+	if a.managed {
+		pos.frame, pos.offset = frame, offset
+		proof := &scan.Proof{}
+		// الترويسة وحدها لا تعرّف مادة مفتاح خاص.
+		if id != "private-key" && id != "ssh-private-key" {
+			proof.ID = hex.EncodeToString(tag[:])
+		}
+		if prior, ok := a.seen[pos]; ok {
+			proof = a.matches[prior.index].Proof
+		}
+		proof.Evidence = append(proof.Evidence, scan.Classification{Rule: id, Severity: severity, Confidence: confidence})
+		hit.Proof = proof
+	}
+	if prior, ok := a.seen[pos]; ok {
 		if best.rank < prior.rank || best.rank == prior.rank && (score < prior.score || score == prior.score && id >= a.matches[prior.index].Rule) {
 			return
 		}
@@ -143,11 +176,11 @@ func (a *analysis) add(id, severity string, score int, value []byte, custom bool
 		a.matches[best.index] = hit
 	} else {
 		if a.seen == nil {
-			a.seen = make(map[[32]byte]winner)
+			a.seen = make(map[slot]winner)
 		}
 		a.matches = append(a.matches, hit)
 	}
-	a.seen[tag] = best
+	a.seen[pos] = best
 }
 
 type span struct{ start, end int }
@@ -259,6 +292,8 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			a.limits |= scan.MatchLimit
 		}
 	}
+	a.frames++
+	frame := a.frames
 	tokens := tokensOf(line)
 	if len(tokens) > 64 {
 		a.limits |= scan.MatchLimit
@@ -301,9 +336,9 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			}
 			accepted = true
 			if rule.ID == "google-api-key" && bytes.Contains(bytes.ToLower(localLeft(left)), []byte("firebase")) {
-				a.add("firebase-key", "medium", score, value, index < a.custom)
+				a.add("firebase-key", "medium", score, value, index < a.custom, frame, s)
 			} else {
-				a.add(rule.ID, rule.Severity, score, value, index < a.custom)
+				a.add(rule.ID, rule.Severity, score, value, index < a.custom, frame, s)
 			}
 			if score >= 55 && index >= a.custom {
 				covered = append(covered, span{s, e})
@@ -352,7 +387,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			if score >= 55 {
 				covered = append(covered, span{s, e})
 			}
-			a.add(generic.ID, generic.Severity, max(35, score), line[s:e], false)
+			a.add(generic.ID, generic.Severity, max(35, score), line[s:e], false, frame, s)
 		}
 	}
 	for _, idx := range tokens {
@@ -388,7 +423,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			score += 8
 		}
 		accepted = true
-		a.add("high-entropy", "medium", max(35, score), value, false)
+		a.add("high-entropy", "medium", max(35, score), value, false, frame, s)
 	}
 	return accepted
 }

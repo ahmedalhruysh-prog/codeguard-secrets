@@ -2,6 +2,7 @@ package gitscan
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -16,12 +17,14 @@ import (
 )
 
 type Finding struct {
-	Commit string `json:"commit"`
-	File   int    `json:"fileId"`
+	FileToken string `json:"-"`
+	Commit    string `json:"commit"`
+	File      int    `json:"fileId"`
 	scan.Finding
 }
 
 type Report struct {
+	Head      string         `json:"-"`
 	Version   string         `json:"version"`
 	Complete  bool           `json:"complete"`
 	Commits   int            `json:"commits"`
@@ -150,6 +153,7 @@ func (r repo) worker(e Engine, limit int, jobs <-chan *blob) {
 }
 
 type location struct {
+	token  string
 	id     string
 	number int
 	data   *blob
@@ -195,7 +199,7 @@ func (w *walk) flush() error {
 				break
 			}
 			hit.Fingerprint = fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("git-v1:%s:%d:%s", p.id, p.number, hit.Fingerprint))))
-			w.Findings = append(w.Findings, Finding{p.id, p.number, hit})
+			w.Findings = append(w.Findings, Finding{Commit: p.id, File: p.number, Finding: hit, FileToken: p.token})
 		}
 	}
 	w.pending = w.pending[:0]
@@ -264,7 +268,12 @@ func (w *walk) tree(id string) error {
 			} else if j.size != item.size {
 				return invalid
 			}
-			w.pending = append(w.pending, location{id, number, j, !ok})
+			var token string
+			if w.opts.FileToken != nil {
+				_, path, _ := bytes.Cut(row[:len(row)-1], []byte{'\t'})
+				token = w.opts.FileToken(path)
+			}
+			w.pending = append(w.pending, location{token, id, number, j, !ok})
 			if len(w.pending) >= 8 {
 				if err := w.flush(); err != nil {
 					return err
@@ -299,6 +308,13 @@ func Scan(ctx context.Context, root string, e Engine, o Options) (out Report) {
 	if r.validateHead() != nil {
 		out.fail("revision")
 		return
+	}
+	if o.FileToken != nil && !r.empty {
+		out.Head, err = r.small("rev-parse", "--verify", "HEAD^{commit}")
+		if err != nil || !oid.MatchString(out.Head) {
+			out.fail("revision")
+			return
+		}
 	}
 	shallow, err := r.small("rev-parse", "--is-shallow-repository")
 	if err != nil {
