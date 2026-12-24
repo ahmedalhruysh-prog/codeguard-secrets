@@ -3,7 +3,7 @@ build:
 	go build -trimpath -o bin/codeguard ./cmd/codeguard
 lint:
 	go vet ./...
-	@files=$$(gofmt -l cmd detectors scan discovery) && test -z "$$files" || { echo "تحقق من تنسيق شيفرة Go"; exit 1; }
+	@files=$$(gofmt -l cmd detectors scan discovery gitscan) && test -z "$$files" || { echo "تحقق من تنسيق شيفرة Go"; exit 1; }
 test:
 	go test -race ./...
 docker:
@@ -17,6 +17,7 @@ schema: build
 
 FUZZTIME ?= 5s
 fuzz:
+	go test ./gitscan -run='^$$' -fuzz='^FuzzTree$$' -fuzztime=$(FUZZTIME)
 	go test ./detectors -run='^$$' -fuzz='^FuzzRepeatAndEncoding$$' -fuzztime=$(FUZZTIME)
 	go test ./detectors -run='^$$' -fuzz='^FuzzAdvanced$$' -fuzztime=$(FUZZTIME)
 	go test ./discovery -run='^$$' -fuzz='^FuzzPatterns$$' -fuzztime=$(FUZZTIME)
@@ -28,3 +29,4 @@ quality: build
 	python3 scripts/quality.py
 	python3 scripts/independent.py
 	python3 scripts/projects.py
+	python3 scripts/git-quality.py
