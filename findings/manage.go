@@ -2,6 +2,8 @@ package findings
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +18,7 @@ import (
 )
 
 type Options struct {
+	ExpectedMAC          string
 	Mode                 string
 	Workers, MaxFindings int
 	Allowlist, RuleWide  bool
@@ -34,12 +37,13 @@ type policy struct {
 	Entries []Exception `json:"entries"`
 }
 type Location struct {
-	Source     string `json:"source"`
-	Commit     string `json:"commit,omitempty"`
-	File       int    `json:"fileId"`
-	FileToken  string `json:"fileToken"`
-	Line       int    `json:"line"`
-	LocationID string `json:"locationId"`
+	LocationStatus string `json:"locationStatus"`
+	Source         string `json:"source"`
+	Commit         string `json:"commit,omitempty"`
+	File           int    `json:"fileId"`
+	FileToken      string `json:"fileToken"`
+	Line           int    `json:"line"`
+	LocationID     string `json:"locationId"`
 	scan.Classification
 	Evidence  []scan.Classification `json:"evidence"`
 	Exception int                   `json:"exception,omitempty"`
@@ -51,22 +55,24 @@ type Group struct {
 	Locations []Location `json:"locations"`
 }
 type Report struct {
-	Version      string         `json:"version"`
-	Scope        string         `json:"scope"`
-	Mode         string         `json:"mode"`
-	Complete     bool           `json:"complete"`
-	Errors       map[string]int `json:"errors"`
-	Raw          int            `json:"raw"`
-	Unique       int            `json:"unique"`
-	Occurrences  int            `json:"occurrences"`
-	Unidentified int            `json:"unidentified"`
-	New          int            `json:"new"`
-	Known        int            `json:"known"`
-	Suppressed   int            `json:"suppressed"`
-	Active       int            `json:"active"`
-	Expired      int            `json:"expired"`
-	Unobserved   []string       `json:"unobserved"`
-	Groups       []Group        `json:"groups"`
+	AbsenceEvaluated bool           `json:"absenceEvaluated"`
+	Coverage         string         `json:"coverage"`
+	Version          string         `json:"version"`
+	Scope            string         `json:"scope"`
+	Mode             string         `json:"mode"`
+	Complete         bool           `json:"complete"`
+	Errors           map[string]int `json:"errors"`
+	Raw              int            `json:"raw"`
+	Unique           int            `json:"unique"`
+	Occurrences      int            `json:"occurrences"`
+	Unidentified     int            `json:"unidentified"`
+	New              int            `json:"new"`
+	Known            int            `json:"known"`
+	Suppressed       int            `json:"suppressed"`
+	Active           int            `json:"active"`
+	Expired          int            `json:"expired"`
+	Unobserved       []string       `json:"unobserved"`
+	Groups           []Group        `json:"groups"`
 }
 
 var ruleID = regexp.MustCompile("^[a-z][a-z0-9-]{0,63}$")
@@ -90,7 +96,7 @@ func (s *Store) exceptions(scope string, wide bool, now time.Time) ([]Exception,
 		if x.LocationID != "" && (x.Fingerprint == "" || !digest.MatchString(x.LocationID)) {
 			return nil, 0, invalid
 		}
-		if x.Fingerprint == "" && (x.Rule == "" || x.FileToken == "" && !wide) {
+		if x.Fingerprint == "" && (x.Rule == "" || !wide) {
 			return nil, 0, invalid
 		}
 		expiry, err := time.Parse(time.DateOnly, x.Expires)
@@ -107,6 +113,9 @@ func (s *Store) exceptions(scope string, wide bool, now time.Time) ([]Exception,
 
 func exceptionIndex(list []Exception, id string, l Location) int {
 	for i, x := range list {
+		if x.Fingerprint == "" && l.LocationStatus != "previous" {
+			continue
+		}
 		if x.Reason == "" || x.LocationID != "" && x.LocationID != l.LocationID || x.Fingerprint != "" && x.Fingerprint != id || x.FileToken != "" && x.FileToken != l.FileToken {
 			continue
 		}
@@ -123,10 +132,11 @@ func exceptionIndex(list []Exception, id string, l Location) int {
 
 type collector struct {
 	*Report
-	store      *Store
-	seen       map[string]int
-	known      []string
-	exceptions []Exception
+	store           *Store
+	seen            map[string]int
+	known, bindings []string
+	comparable      bool
+	exceptions      []Exception
 }
 
 func (c *collector) add(f scan.Finding, source, commit, token string, file int) {
@@ -163,14 +173,28 @@ func (c *collector) add(f scan.Finding, source, commit, token string, file int) 
 	if source != "history" {
 		g.Presence = "current"
 	}
-	position := strings.Join([]string{source, commit, token, f.Fingerprint}, "\x00")
+	origin := source
+	if source == "head" {
+		origin = "history"
+	}
+	position := strings.Join([]string{origin, commit, token, f.Fingerprint}, "\x00")
 	loc := Location{Source: source, Commit: commit, File: file, FileToken: token, Line: f.Line,
 		LocationID:     c.store.token("position", []byte(position)),
 		Classification: scan.Classification{Rule: f.Rule, Severity: f.Severity, Confidence: f.Confidence}, Evidence: proof.Evidence}
-	loc.Exception = exceptionIndex(c.exceptions, id, loc)
+	loc.LocationStatus = "unknown"
+	if g.Status == "known" && c.comparable {
+		loc.LocationStatus = "new"
+		if _, ok := slices.BinarySearch(c.bindings, c.store.binding(id, loc.LocationID)); ok {
+			loc.LocationStatus = "previous"
+		}
+	}
+	// لا يخفي الاستثناء التلقائي أي تغيير في المقارنة.
+	if c.known == nil || loc.LocationStatus == "previous" {
+		loc.Exception = exceptionIndex(c.exceptions, id, loc)
+	}
 	if loc.Exception != 0 {
 		c.Suppressed++
-	} else if g.Status != "known" {
+	} else if loc.LocationStatus != "previous" {
 		c.Active++
 	}
 	c.Raw += len(proof.Evidence)
@@ -190,10 +214,13 @@ func (c *collector) coverage(source string, complete bool, failures map[string]i
 // Run يعتمد على جذر العمل الحالي كي لا تُفسّر أسماء يزوّدها المشروع كمسارات تحكم.
 func (s *Store) Run(ctx context.Context, action string, o Options) (Report, error) {
 	root, err := os.Getwd()
-	if err != nil || !safeDir(root) || !outside(s.root.Name(), root) || o.MaxFindings < 1 || o.MaxFindings > scan.MaxFindings || o.Workers < 1 || o.Workers > 8 || o.RuleWide && !o.Allowlist {
+	if !s.valid() || err != nil || !safeDir(root) || !outside(s.root.Name(), root) || o.MaxFindings < 1 || o.MaxFindings > scan.MaxFindings || o.Workers < 1 || o.Workers > 8 || o.RuleWide && !o.Allowlist {
 		return Report{}, invalid
 	}
 	if o.Mode != "worktree" && o.Mode != "git" && o.Mode != "both" {
+		return Report{}, invalid
+	}
+	if action == "create" && o.Allowlist {
 		return Report{}, invalid
 	}
 	if action != "scan" && action != "create" && action != "compare" {
@@ -205,14 +232,20 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		return Report{}, invalid
 	}
 	scope := s.token("scope", []byte("detectors-1\x00"+o.Mode+"\x00"+filepath.Clean(root)+"\x00"+rootIdentity))
-	r := Report{Version: "findings-1", Scope: scope, Mode: o.Mode, Complete: true, Errors: map[string]int{}, Groups: []Group{}, Unobserved: []string{}}
+	r := Report{Version: "findings-2", Scope: scope, Mode: o.Mode, Complete: true, Errors: map[string]int{}, Groups: []Group{}, Unobserved: []string{}}
 	c := collector{Report: &r, store: s, seen: map[string]int{}}
+	var previous Baseline
+	if o.ExpectedMAC != "" && action != "compare" {
+		return Report{}, invalid
+	}
 	if action == "compare" {
 		b, e := s.Load()
-		if e != nil || b.Scope != scope {
+		if e != nil || b.Scope != scope || !b.Matches(o.ExpectedMAC) {
 			return Report{}, invalid
 		}
+		previous = b
 		c.known = b.IDs
+		c.bindings = b.Bindings
 	}
 	if o.Allowlist {
 		c.exceptions, r.Expired, err = s.exceptions(scope, o.RuleWide, time.Now().UTC())
@@ -220,6 +253,10 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 			return Report{}, invalid
 		}
 	}
+	coverage := sha256.New()
+	fmt.Fprintf(coverage, "%s/%s/%d/", policyRevision, o.Mode, o.MaxFindings)
+	excluded := false
+	c.comparable = previous.Version == "baseline-2"
 	engine := detectors.Managed(derive(s.key, "secret", nil))
 	fileToken := func(p []byte) string { return s.token("file", p) }
 	if o.Mode != "git" {
@@ -239,6 +276,7 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 			return Report{}, invalid
 		}
 		c.coverage("worktree", tree.Complete, tree.Errors)
+		excluded = tree.Excluded > tree.Reasons["git"]
 		for _, x := range tree.Findings {
 			c.add(x.Finding, "worktree", "", files[x.File], x.File)
 		}
@@ -246,11 +284,14 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 	if o.Mode != "worktree" {
 		d := gitscan.Defaults()
 		d.All = true
+		d.OnCommit = func(id string) { fmt.Fprintln(coverage, id) }
 		d.FileToken = fileToken
 		d.Workers = o.Workers
 		d.MaxFindings = max(1, o.MaxFindings-r.Occurrences)
 		history := gitscan.Scan(ctx, root, engine, d)
 		c.coverage("git", history.Complete, history.Errors)
+		excluded = excluded || len(history.Excluded) > 0
+
 		for _, x := range history.Findings {
 			if r.Occurrences >= o.MaxFindings {
 				r.Complete = false
@@ -264,19 +305,40 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 			c.add(x.Finding, source, x.Commit, x.FileToken, x.File)
 		}
 	}
+	fmt.Fprint(coverage, excluded)
+	r.Coverage = s.token("coverage", coverage.Sum(nil))
+	r.AbsenceEvaluated = r.Complete && !excluded && previous.Coverage == r.Coverage
+
+	if now, e := rootID(); e != nil || now != rootIdentity || !s.valid() {
+		return Report{}, invalid
+	}
+	if action == "compare" {
+		if b, e := s.Load(); e != nil || b.MAC != previous.MAC {
+			return Report{}, invalid
+		}
+	}
+	if o.Allowlist {
+		list, n, e := s.exceptions(scope, o.RuleWide, time.Now().UTC())
+		if e != nil || n != r.Expired || !slices.Equal(list, c.exceptions) {
+			return Report{}, invalid
+		}
+	}
 	if ctx.Err() != nil {
 		r.Complete = false
 		r.Errors["cancelled"]++
 	}
+	r.AbsenceEvaluated = r.AbsenceEvaluated && r.Complete
 	if r.Complete {
 		for i, g := range r.Groups {
 			if g.Presence == "unknown" && g.SecretID != "" {
 				r.Groups[i].Presence = "historical"
 			}
 		}
-		for _, id := range c.known {
-			if _, ok := c.seen[id]; !ok {
-				r.Unobserved = append(r.Unobserved, id)
+		if r.AbsenceEvaluated {
+			for _, id := range c.known {
+				if _, ok := c.seen[id]; !ok {
+					r.Unobserved = append(r.Unobserved, id)
+				}
 			}
 		}
 		if action == "create" && s.save(r) != nil {

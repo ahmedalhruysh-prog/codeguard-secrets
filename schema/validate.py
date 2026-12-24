@@ -122,14 +122,16 @@ with tempfile.TemporaryDirectory() as directory:
 print("نجح التحقق من مخطط سجل Git وحجب البيانات")
 
 # العقود الجديدة مستقلة عن إصدارات الفحص السابقة.
-def contract(name):
-    schema = json.loads(Path(__file__).with_name(name + "-v1.json").read_text())
+def contract(name, version="1"):
+    schema = json.loads(Path(__file__).with_name(name + "-v"+version+".json").read_text())
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
 
 
-managed = contract("report-findings")
-saved = contract("baseline")
+contract("report-findings")
+contract("baseline")
+managed = contract("report-findings","2")
+saved = contract("baseline","2")
 policy = contract("allowlist")
 with tempfile.TemporaryDirectory() as directory:
     project = Path(directory) / "project"
@@ -150,8 +152,9 @@ with tempfile.TemporaryDirectory() as directory:
     r = json.loads(execute("create", 1))
     check(managed.is_valid(r) and r["unique"] == 2 and not managed.is_valid(dict(r, rawSecret="x")))
     b = json.loads(execute("show", 0))
-    check(saved.is_valid(b) and not saved.is_valid(dict(b, version="baseline-2")))
-    execute("validate", 0)
+    check(saved.is_valid(b) and not saved.is_valid(dict(b, version="baseline-1")))
+    execute("validate", 0,"--expected-mac",b["mac"])
+    execute("compare",2,"--expected-mac","0"*64)
     a = {"version": "allowlist-1", "scope": r["scope"], "entries": [
         {"fingerprint": b["ids"][0], "reason": "synthetic", "expires": "2099-01-01"}]}
     check(policy.is_valid(a) and not policy.is_valid(dict(a, entries=[{}])))

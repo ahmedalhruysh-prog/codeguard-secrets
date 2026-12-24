@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "خط أساس محلي موثق",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "scope",
+    "ids",
+    "mac",
+    "coverage"
+  ],
+  "properties": {
+    "version": {
+      "const": "baseline-2"
+    },
+    "scope": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+      },
+      "maxItems": 10000,
+      "uniqueItems": true
+    },
+    "mac": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "coverage": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+      },
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "minItems": 1
+    }
+  },
+  "if": {
+    "properties": {
+      "ids": {
+        "minItems": 1
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "bindings"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "bindings"
+      ]
+    }
+  }
+}

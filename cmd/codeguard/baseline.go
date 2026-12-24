@@ -12,7 +12,7 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/findings"
 )
 
-const baselineUsage = "codeguard baseline init|scan|create|compare|show|validate --store DIR [--mode worktree|git|both] [--workers N] [--max-findings N] [--allowlist] [--allow-rule-wide] [.]"
+const baselineUsage = "codeguard baseline init|scan|create|compare|show|validate --store DIR [--mode worktree|git|both] [--workers N] [--max-findings N] [--expected-mac HEX] [--allowlist] [--allow-rule-wide] [.]"
 
 func baseline(args []string, out, diag io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" {
@@ -28,6 +28,15 @@ func baseline(args []string, out, diag io.Writer) int {
 	path := f.String("store", "", "")
 	action := args[0]
 	var o findings.Options
+	if action == "validate" || action == "compare" || action == "show" {
+		f.Func("expected-mac", "", func(v string) error {
+			if len(v) != 64 || o.ExpectedMAC != "" {
+				return flag.ErrHelp
+			}
+			o.ExpectedMAC = v
+			return nil
+		})
+	}
 	switch action {
 	case "scan", "compare", "create":
 		f.StringVar(&o.Mode, "mode", "worktree", "")
@@ -58,7 +67,7 @@ func baseline(args []string, out, diag io.Writer) int {
 	defer store.Close()
 	if action == "show" || action == "validate" {
 		b, err := store.Load()
-		if err != nil {
+		if err != nil || !b.Matches(o.ExpectedMAC) {
 			return fail()
 		}
 		if action == "show" {

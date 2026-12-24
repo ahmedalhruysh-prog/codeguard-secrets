@@ -22,8 +22,10 @@ var invalid = errors.New("تعذّر التحقق من مخزن النتائج �
 var digest = regexp.MustCompile("^[a-f0-9]{64}$")
 
 type Store struct {
-	root *os.Root
-	key  [32]byte
+	root                 *os.Root
+	parent, dir, keyFile os.FileInfo
+	volume               string
+	key                  [32]byte
 }
 
 func derive(key [32]byte, domain string, data []byte) [32]byte {
@@ -74,15 +76,22 @@ func (s *Store) Close() {
 }
 
 func (s *Store) write(name string, data []byte) error {
-	f, err := s.root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	f, err := s.root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
+		return invalid
+	}
+	i, e := f.Stat()
+	if e != nil || !private(f, false) || mount(f) != s.volume || !s.live() {
+		f.Close()
 		return invalid
 	}
 	_, err = f.Write(data)
 	if err == nil {
 		err = f.Sync()
 	}
-	if f.Close() != nil || err != nil {
+	now, e := s.root.Lstat(name)
+	good := e == nil && os.SameFile(i, now) && private(f, false) && s.live()
+	if f.Close() != nil || err != nil || !good {
 		return invalid
 	}
 	return nil
@@ -93,15 +102,90 @@ func external(path string) bool {
 	return err == nil && outside(path, cwd)
 }
 
-func Init(path string) error {
-	if !external(path) || filepath.Clean(path) != path || !safeDir(filepath.Dir(path)) || os.Mkdir(path, 0700) != nil {
-		return invalid
+// نفتح المخزن نسبةً إلى الأب المثبّت ونقارن المقبض بالمسار الحي قبل استخدامه.
+func openDir(path string, create bool) (*Store, error) {
+	parent := filepath.Dir(path)
+	name := filepath.Base(path)
+	if !external(path) || filepath.Clean(path) != path || !safeDir(parent) || !filepath.IsLocal(name) {
+		return nil, invalid
 	}
-	r, err := os.OpenRoot(path)
+	pr, e := os.OpenRoot(parent)
+	if e != nil {
+		return nil, invalid
+	}
+	defer pr.Close()
+	pf, e := pr.Open(".")
+	if e != nil {
+		return nil, invalid
+	}
+	defer pf.Close()
+	pi, e := pf.Stat()
+	if e != nil || !trustedParent(pf) || create && pr.Mkdir(name, 0700) != nil {
+		return nil, invalid
+	}
+	di, e := pr.Lstat(name)
+	if e != nil || linked(di) || !di.IsDir() {
+		return nil, invalid
+	}
+	r, e := pr.OpenRoot(name)
+	if e != nil {
+		return nil, invalid
+	}
+	s := &Store{root: r, parent: pi, dir: di, volume: mount(pf)}
+	if s.volume == "" || !s.live() {
+		s.Close()
+		return nil, invalid
+	}
+	return s, nil
+}
+
+func (s *Store) live() bool {
+	path := s.root.Name()
+	if !safeDir(path) || !external(path) {
+		return false
+	}
+	for _, v := range []struct {
+		path   string
+		info   os.FileInfo
+		parent bool
+	}{{filepath.Dir(path), s.parent, true}, {path, s.dir, false}} {
+		f, e := os.Open(v.path)
+		if e != nil {
+			return false
+		}
+		defer f.Close()
+		i, e := f.Stat()
+		if e != nil || !os.SameFile(i, v.info) || mount(f) != s.volume || v.parent && !trustedParent(f) || !v.parent && !private(f, true) {
+			return false
+		}
+	}
+	pinned, e := s.root.Stat(".")
+	return e == nil && os.SameFile(pinned, s.dir)
+}
+
+func (s *Store) valid() bool {
+	if !s.live() {
+		return false
+	}
+	i, e := s.root.Lstat("key")
+	if e != nil || !os.SameFile(i, s.keyFile) {
+		return false
+	}
+	data, e := s.read("key", 4096)
+	if e != nil {
+		return false
+	}
+	defer clear(data)
+	raw, e := protect(data, false)
+	defer clear(raw)
+	return e == nil && hmac.Equal(raw, s.key[:])
+}
+
+func Init(path string) error {
+	s, err := openDir(path, true)
 	if err != nil {
 		return invalid
 	}
-	s := Store{root: r}
 	defer s.Close()
 	rand.Read(s.key[:])
 	data, err := protect(s.key[:], true)
@@ -113,26 +197,18 @@ func Init(path string) error {
 }
 
 func Open(path string) (*Store, error) {
-	if !external(path) || !safeDir(path) {
-		return nil, invalid
-	}
-	r, err := os.OpenRoot(path)
+	s, err := openDir(path, false)
 	if err != nil {
 		return nil, invalid
 	}
-	s := &Store{root: r}
 	ok := false
 	defer func() {
 		if !ok {
 			s.Close()
 		}
 	}()
-	dir, err := r.Open(".")
+	s.keyFile, err = s.root.Lstat("key")
 	if err != nil {
-		return nil, invalid
-	}
-	defer dir.Close()
-	if !private(dir, true) {
 		return nil, invalid
 	}
 	data, err := s.read("key", 4096)
@@ -146,6 +222,9 @@ func Open(path string) (*Store, error) {
 		return nil, invalid
 	}
 	copy(s.key[:], raw)
+	if !s.valid() {
+		return nil, invalid
+	}
 	ok = true
 	return s, nil
 }
@@ -161,21 +240,31 @@ func (s *Store) read(name string, limit int64) ([]byte, error) {
 	}
 	defer f.Close()
 	actual, err := f.Stat()
-	if err != nil || !os.SameFile(info, actual) || !private(f, false) {
+	if err != nil || !os.SameFile(info, actual) || !private(f, false) || mount(f) != s.volume {
 		return nil, invalid
 	}
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil || int64(len(data)) != info.Size() {
+	end, e := s.root.Lstat(name)
+	if err != nil || int64(len(data)) != info.Size() || e != nil || !os.SameFile(actual, end) || !end.ModTime().Equal(info.ModTime()) || end.Size() != info.Size() || !private(f, false) {
 		return nil, invalid
 	}
 	return data, nil
 }
 
 type Baseline struct {
-	Version string   `json:"version"`
-	Scope   string   `json:"scope"`
-	IDs     []string `json:"ids"`
-	MAC     string   `json:"mac"`
+	Version  string   `json:"version"`
+	Scope    string   `json:"scope"`
+	IDs      []string `json:"ids"`
+	Coverage string   `json:"coverage,omitempty"`
+	Bindings []string `json:"bindings,omitempty"`
+	MAC      string   `json:"mac"`
+}
+
+func (b Baseline) Matches(expected string) bool {
+	return expected == "" || hmac.Equal([]byte(expected), []byte(b.MAC))
+}
+func (s *Store) binding(id, loc string) string {
+	return s.token("binding", []byte(policyRevision+id+loc))
 }
 
 func (s *Store) sign(b Baseline) string {
@@ -185,33 +274,62 @@ func (s *Store) sign(b Baseline) string {
 }
 
 func (s *Store) save(r Report) error {
-	if !r.Complete {
+	if !r.Complete || !s.valid() {
 		return invalid
 	}
-	b := Baseline{Version: "baseline-1", Scope: r.Scope, IDs: []string{}}
+	b := Baseline{Version: "baseline-2", Coverage: r.Coverage, Scope: r.Scope, IDs: []string{}}
 	for _, g := range r.Groups {
 		if g.SecretID != "" {
 			b.IDs = append(b.IDs, g.SecretID)
+			for _, l := range g.Locations {
+				b.Bindings = append(b.Bindings, s.binding(g.SecretID, l.LocationID))
+			}
 		}
 	}
 	slices.Sort(b.IDs)
+	slices.Sort(b.Bindings)
+	b.Bindings = slices.Compact(b.Bindings)
 	b.MAC = s.sign(b)
 	data, err := json.Marshal(b)
-	if err != nil || len(data) > 1<<20 {
+	if err != nil || len(data) > 2<<20 {
 		return invalid
 	}
-	return s.write("baseline.json", data)
+	if s.write("baseline.json", data) != nil {
+		return invalid
+	}
+	saved, err := s.Load()
+	if err != nil || !saved.Matches(b.MAC) {
+		return invalid
+	}
+	return nil
 }
 
 func (s *Store) Load() (Baseline, error) {
-	var b Baseline
-	data, err := s.read("baseline.json", 1<<20)
-	if err != nil || strict(data, &b) != nil || b.Version != "baseline-1" || !digest.MatchString(b.Scope) || b.IDs == nil || len(b.IDs) > 10000 || !hmac.Equal([]byte(s.sign(b)), []byte(b.MAC)) {
+	if !s.valid() {
 		return Baseline{}, invalid
 	}
-	for i, id := range b.IDs {
-		if !digest.MatchString(id) || i > 0 && b.IDs[i-1] >= id {
+	var b Baseline
+	data, err := s.read("baseline.json", 2<<20)
+	if err != nil || strict(data, &b) != nil || !digest.MatchString(b.Scope) || b.IDs == nil || len(b.IDs) > 10000 || !hmac.Equal([]byte(s.sign(b)), []byte(b.MAC)) {
+		return Baseline{}, invalid
+	}
+	switch b.Version {
+	case "baseline-1":
+		if b.Coverage != "" || b.Bindings != nil || len(data) > 1<<20 {
 			return Baseline{}, invalid
+		}
+	case "baseline-2":
+		if !digest.MatchString(b.Coverage) || len(b.Bindings) < len(b.IDs) || len(b.Bindings) > 10000 || len(b.IDs) == 0 && b.Bindings != nil {
+			return Baseline{}, invalid
+		}
+	default:
+		return Baseline{}, invalid
+	}
+	for _, items := range [][]string{b.IDs, b.Bindings} {
+		for i, id := range items {
+			if !digest.MatchString(id) || i > 0 && items[i-1] >= id {
+				return Baseline{}, invalid
+			}
 		}
 	}
 	return b, nil
@@ -255,7 +373,7 @@ func checkValue(d *json.Decoder, depth int) error {
 					return invalid
 				}
 				switch k {
-				case "version", "scope", "ids", "mac", "entries", "fingerprint", "locationId", "fileToken", "rule", "reason", "expires":
+				case "coverage", "bindings", "version", "scope", "ids", "mac", "entries", "fingerprint", "locationId", "fileToken", "rule", "reason", "expires":
 				default:
 					return invalid
 				}

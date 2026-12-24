@@ -90,29 +90,41 @@ with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() a
     source = root / "sensitive-name"
     source.write_text("password=synthetic-canary\n")
     source.chmod(0o444)
+    helper = next(line.split()[1] for line in Path("Dockerfile").read_text().splitlines()
+                  if line.startswith("FROM alpine/git@"))
+
+    def control(command, *args):
+        subprocess.run([
+            "docker", "run", "--rm", "--network", "none", "--read-only",
+            "--user", "65532:65532", "--cap-drop", "ALL", "--entrypoint", "/bin/"+command,
+            "--mount", f"type=bind,src={external},dst=/control", helper, *args
+        ], check=True, timeout=30)
+
+    control("mkdir", "/control/private")
     try:
         for action, code in [("init", 0), ("create", 1), ("validate", 0), ("compare", 0)]:
             p = subprocess.run([
                 "docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
                 "--mount", f"type=bind,src={root},dst=/project,readonly",
                 "--mount", f"type=bind,src={external},dst=/control", "-w", "/project",
-                image, "baseline", action, "--store", "/control/state"
+                image, "baseline", action, "--store", "/control/private/state"
             ], capture_output=True, timeout=30)
             check(p.returncode == code and all(v not in p.stdout + p.stderr for v in
                   [b"synthetic-canary", b"sensitive-name"]))
             if action == "compare":
                 check(json.loads(p.stdout)["known"] == 1)
-    finally:
-        # في Docker عديم الجذر يختلف مالك الملفات عن مستخدم المضيف.
-        # نزيل فقط ملفي الاختبار بمستخدم الحاوية دون فتح صلاحيات المخزن.
-        helper = next(line.split()[1] for line in Path("Dockerfile").read_text().splitlines()
-                      if line.startswith("FROM alpine/git@"))
-        subprocess.run([
-            "docker", "run", "--rm", "--network", "none", "--read-only",
-            "--user", "65532:65532", "--cap-drop", "ALL", "--entrypoint", "/bin/rm",
+        # تركيب على الجهاز نفسه أسفل الأب الموثوق.
+        p = subprocess.run([
+            "docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
+            "--mount", f"type=bind,src={root},dst=/project,readonly",
             "--mount", f"type=bind,src={external},dst=/control",
-            helper, "-f", "/control/state/key", "/control/state/baseline.json"
-        ], check=True, timeout=30)
-        if (Path(external) / "state").exists():
-            (Path(external) / "state").rmdir()
+            "--mount", f"type=bind,src={external}/private/state,dst=/control/private/state,readonly",
+            "-w", "/project", image, "baseline", "validate", "--store", "/control/private/state"
+        ], capture_output=True, timeout=30)
+        check(p.returncode == 2)
+    finally:
+        control("rm", "-f", "/control/private/state/key", "/control/private/state/baseline.json")
+        if (Path(external) / "private/state").exists():
+            control("rmdir", "/control/private/state")
+        control("rmdir", "/control/private")
 print("نجحت إدارة النتائج في حاوية دون شبكة")

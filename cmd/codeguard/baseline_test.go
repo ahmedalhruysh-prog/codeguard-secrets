@@ -2,13 +2,14 @@ package main
 
 import (
 	"bytes"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/internal/testutil"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
 func TestBaselineCLI(t *testing.T) {
-	root := t.TempDir()
+	root := testutil.Parent(t)
 	work := filepath.Join(root, "work")
 	if os.Mkdir(work, 0700) != nil {
 		t.Fatal("إنشاء المجلد")

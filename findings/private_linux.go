@@ -3,6 +3,7 @@ package findings
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 )
 
@@ -27,4 +28,21 @@ func rootID() (string, error) {
 	}
 	info := f.Sys().(*syscall.Stat_t)
 	return fmt.Sprintf("%d:%d", info.Dev, info.Ino), nil
+}
+
+func trustedParent(f *os.File) bool {
+	i, e := f.Stat()
+	return e == nil && i.IsDir() && i.Mode().Perm()&0022 == 0 && i.Sys().(*syscall.Stat_t).Uid == uint32(os.Geteuid())
+}
+
+func mount(f *os.File) string {
+	data, e := os.ReadFile(fmt.Sprintf("/proc/self/fdinfo/%d", f.Fd()))
+	if e == nil {
+		for line := range strings.SplitSeq(string(data), "\n") {
+			if id, ok := strings.CutPrefix(line, "mnt_id:"); ok {
+				return strings.TrimSpace(id)
+			}
+		}
+	}
+	return ""
 }

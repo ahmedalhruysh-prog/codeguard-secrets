@@ -360,6 +360,9 @@ func Scan(ctx context.Context, root string, e Engine, o Options) (out Report) {
 				w.fail("commits")
 				return stop
 			}
+			if o.OnCommit != nil {
+				o.OnCommit(id)
+			}
 			if err := w.tree(id); err != nil {
 				return err
 			}

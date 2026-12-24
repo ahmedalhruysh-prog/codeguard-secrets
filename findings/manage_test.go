@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/internal/testutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +22,7 @@ const marker = "synthetic-private-7398"
 
 func setup(t *testing.T) (*Store, Options) {
 	t.Helper()
-	base := t.TempDir()
+	base := testutil.Parent(t)
 	project := filepath.Join(base, "project")
 	if os.Mkdir(project, 0700) != nil {
 		t.Fatal("تعذّر إنشاء المشروع")
@@ -88,7 +89,7 @@ func TestIdentityAndBaseline(t *testing.T) {
 	}
 	put(t, "renamed", "\npassword="+marker+"\npassword=synthetic-new")
 	current := run(t, s, "compare", o)
-	if current.Known != 1 || current.New != 1 || current.Active != 1 || len(current.Unobserved) != 1 || current.Unobserved[0] != r.Groups[1].SecretID || current.Groups[0].SecretID != r.Groups[0].SecretID || current.Groups[0].Locations[0].LocationID == r.Groups[0].Locations[0].LocationID {
+	if current.Known != 1 || current.New != 1 || current.Active != 2 || current.Groups[0].Locations[0].LocationStatus != "new" || len(current.Unobserved) != 1 || current.Unobserved[0] != r.Groups[1].SecretID || current.Groups[0].SecretID != r.Groups[0].SecretID || current.Groups[0].Locations[0].LocationID == r.Groups[0].Locations[0].LocationID {
 		t.Fatal("اختلاف الهوية بعد النقل")
 	}
 	if _, err := s.Run(t.Context(), "create", o); err == nil {
@@ -121,7 +122,7 @@ func TestExceptions(t *testing.T) {
 		put(t, file, "password="+marker)
 	}
 	put(t, "allowlist.json", "invalid")
-	r := run(t, s, "scan", o)
+	r := run(t, s, "create", o)
 	if r.Active != 2 {
 		t.Fatal("استثناء غير صريح")
 	}
@@ -137,15 +138,17 @@ func TestExceptions(t *testing.T) {
 		t.Fatal("تعميم غير مخوّل")
 	}
 	o.RuleWide = true
-	if run(t, s, "scan", o).Suppressed != 2 {
+	if run(t, s, "compare", o).Suppressed != 2 {
 		t.Fatal("استثناء القاعدة")
 	}
-	o.RuleWide = false
+	if run(t, s, "scan", o).Suppressed != 0 {
+		t.Fatal("استثناء واسع بلا خط أساس")
+	}
 	rule.FileToken = r.Groups[0].Locations[0].FileToken
 	expired := Exception{Fingerprint: r.Groups[0].SecretID, Reason: "accepted-risk", Expires: "2001-01-01"}
 	write(expired, rule)
-	x := run(t, s, "scan", o)
-	if x.Suppressed != 1 || x.Expired != 1 || x.Active != 1 || x.Occurrences != 2 || x.Groups[0].Locations[0].Exception != 2 {
+	x := run(t, s, "compare", o)
+	if x.Suppressed != 1 || x.Expired != 1 || x.Active != 0 || x.Occurrences != 2 || x.Groups[0].Locations[0].Exception != 2 {
 		t.Fatal("نطاق الملف أو الصلاحية")
 	}
 	expired.Expires = "2099-01-01"
@@ -181,14 +184,14 @@ func TestDamagedStore(t *testing.T) {
 	if _, err = s.Load(); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{string(data) + "{}", strings.Replace(string(data), "baseline-1", "baseline-2", 1), strings.Replace(string(data), "{", `{"version":"baseline-1",`, 1), strings.Repeat(" ", 1<<20+1), `{"version":null}`} {
+	for _, bad := range []string{string(data) + "{}", strings.Replace(string(data), "baseline-2", "baseline-3", 1), strings.Replace(string(data), "{", `{"version":"baseline-1",`, 1), strings.Repeat(" ", 1<<20+1), `{"version":null}`} {
 		put(t, path, bad)
 		if _, err := s.Load(); err == nil {
 			t.Fatal("قبول ملف تالف")
 		}
 	}
 	put(t, path, string(data))
-	alt := filepath.Join(t.TempDir(), "other")
+	alt := filepath.Join(testutil.Parent(t), "other")
 	if Init(alt) != nil {
 		t.Fatal("تهيئة مفتاح بديل")
 	}
@@ -365,5 +368,85 @@ func TestTamper(t *testing.T) {
 	put(t, filepath.Join(s.root.Name(), "baseline.json"), string(data))
 	if _, err := s.Load(); err == nil {
 		t.Fatal("قبول تعديل غير موثق")
+	}
+}
+
+func TestBroadReview(t *testing.T) {
+	s, o := setup(t)
+	put(t, "a", "password="+marker)
+	r := run(t, s, "create", o)
+	x := Exception{Rule: "credential-assignment", Reason: "synthetic", Expires: "2099-01-01"}
+	put(t, "a", "password="+marker+"\npassword=synthetic-other\npassword="+marker)
+	o.Allowlist = true
+	for _, file := range []string{"", r.Groups[0].Locations[0].FileToken} {
+		x.FileToken = file
+		data, _ := json.Marshal(policy{"allowlist-1", r.Scope, []Exception{x}})
+		put(t, filepath.Join(s.root.Name(), "allowlist.json"), string(data))
+		o.RuleWide = false
+		if _, err := s.Run(t.Context(), "compare", o); err == nil {
+			t.Error("قبول استثناء واسع بلا تفويض")
+		}
+		o.RuleWide = true
+		if got := run(t, s, "compare", o); got.Active != 2 || got.Suppressed != 1 || got.New != 1 {
+			t.Errorf("إخفاء نتائج للمراجعة %d %d", got.Active, got.Suppressed)
+		}
+	}
+}
+func TestExcludedCoverage(t *testing.T) {
+	s, o := setup(t)
+	put(t, "a", "password="+marker)
+	run(t, s, "create", o)
+	put(t, "a", "\x00binary")
+	if len(run(t, s, "compare", o).Unobserved) != 0 {
+		t.Fatal("استنتاج غياب عند الاستبعاد")
+	}
+}
+func TestKeyChange(t *testing.T) {
+	s, o := setup(t)
+	put(t, filepath.Join(s.root.Name(), "key"), strings.Repeat("X", 32))
+	if _, err := s.Run(t.Context(), "scan", o); err == nil {
+		t.Fatal("لم يظهر تغيير المفتاح")
+	}
+}
+
+func TestBaselineRevision(t *testing.T) {
+	s, o := setup(t)
+	put(t, "a", "password="+marker)
+	run(t, s, "create", o)
+	b, e := s.Load()
+	if e != nil {
+		t.Fatal(e)
+	}
+	o.ExpectedMAC = b.MAC
+	if !run(t, s, "compare", o).AbsenceEvaluated {
+		t.Fatal("رفض مقارنة مكافئة")
+	}
+	put(t, "a", "ordinary")
+	o.MaxFindings--
+	if r := run(t, s, "compare", o); r.AbsenceEvaluated || len(r.Unobserved) > 0 {
+		t.Fatal("تغير حدود السياسة")
+	}
+	o.MaxFindings++
+	replace := func() {
+		b.MAC = s.sign(b)
+		data, _ := json.Marshal(b)
+		put(t, filepath.Join(s.root.Name(), "baseline.json"), string(data))
+	}
+	b.Coverage = strings.Repeat("1", 64)
+	replace()
+	if _, e = s.Run(t.Context(), "compare", o); e == nil {
+		t.Fatal("قبول نسخة أخرى مع تثبيت الوسم")
+	}
+	o.ExpectedMAC = ""
+	if r := run(t, s, "compare", o); r.AbsenceEvaluated || len(r.Unobserved) > 0 {
+		t.Fatal("قبول تغطية مختلفة")
+	}
+	b.Version = "baseline-1"
+	b.Bindings = nil
+	b.Coverage = ""
+	replace()
+	put(t, "a", "password="+marker)
+	if r := run(t, s, "compare", o); r.AbsenceEvaluated || r.Known != 1 || r.Active != 1 {
+		t.Fatal("ثقة زائدة بخط قديم")
 	}
 }
