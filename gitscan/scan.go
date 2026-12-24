@@ -3,14 +3,11 @@ package gitscan
 import (
 	"bufio"
 	"context"
-
 	"crypto/sha256"
 	"errors"
 	"fmt"
-
 	"io"
 	"os"
-	"os/exec"
 	"strconv"
 	"sync"
 	"time"
@@ -53,7 +50,7 @@ type blob struct {
 
 // يستخدم كل عامل أنبوباً خاصاً به، ولا تُرسل إليه أسماء الملفات أو المراجع.
 type batch struct {
-	cmd    *exec.Cmd
+	cmd    *command
 	input  io.WriteCloser
 	output *bufio.Reader
 }

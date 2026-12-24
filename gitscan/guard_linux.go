@@ -2,7 +2,7 @@ package gitscan
 
 import (
 	"os"
-	"os/exec"
+
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,7 +32,7 @@ func identity(path string) (uint64, error) {
 	return 0, invalid
 }
 
-func prepare(c *exec.Cmd) {
+func (c *command) Start() error {
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	c.Cancel = func() error {
 		if err := syscall.Kill(-c.Process.Pid, syscall.SIGKILL); err == syscall.ESRCH {
@@ -41,4 +41,5 @@ func prepare(c *exec.Cmd) {
 			return err
 		}
 	}
+	return c.Cmd.Start()
 }

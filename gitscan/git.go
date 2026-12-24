@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-
 	"regexp"
 	"strconv"
 	"strings"
@@ -79,13 +78,22 @@ type repo struct {
 }
 
 // لا نورّث إعدادات Git أو بيانات المصادقة من البيئة. جميع الوسائط الديناميكية محصورة.
-func (r repo) command(args ...string) *exec.Cmd {
+type command struct {
+	*exec.Cmd
+	release func()
+}
+
+func (c *command) Wait() error {
+	defer c.release()
+	return c.Cmd.Wait()
+}
+
+func (r repo) command(args ...string) *command {
 	fixed := []string{"--no-pager", "--no-lazy-fetch", "--no-replace-objects", "--git-dir=.", "-c", "core.hooksPath=disabled-hooks", "-c", "core.fsmonitor=false", "-c", "core.commitGraph=false", "-c", "core.multiPackIndex=false", "-c", "protocol.allow=never", "-c", "log.showSignature=false", "-c", "core.deltaBaseCacheLimit=8m"}
 	c := exec.CommandContext(r.ctx, "git", append(fixed, args...)...)
 	c.Dir = r.root
 	c.Env = []string{"LC_ALL=C", "TZ=UTC", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_OBJECT_DIRECTORY=" + r.objects, "GIT_ATTR_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_ALLOC_LIMIT=128m", "GIT_PROTOCOL_FROM_USER=0", "GIT_PAGER=cat"}
-	prepare(c)
-	return c
+	return &command{Cmd: c, release: func() {}}
 }
 
 // لا نخزن تشخيص Git لأنه قد يحتوي على أسماء وقيم حساسة.

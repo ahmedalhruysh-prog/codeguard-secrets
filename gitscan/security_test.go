@@ -90,3 +90,63 @@ func TestDeadline(t *testing.T) {
 		}
 	}
 }
+
+func TestCancelRunningGit(t *testing.T) {
+	p := create(t)
+	p.write("a", "ordinary")
+	p.commit()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r, err := open(ctx, p.root)
+	if err != nil {
+		t.Fatal("تعذّر إنشاء نسخة المراجع")
+	}
+	defer os.RemoveAll(r.root)
+	b, err := r.startBatch()
+	if err != nil {
+		t.Fatal("تعذر إنشاء عملية Git")
+	}
+	cancel()
+	done := make(chan error, 1)
+	go func() { done <- b.cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err == nil || b.cmd.ProcessState == nil {
+			t.Fatal("لم ينته العامل الملغى")
+		}
+	case <-time.After(10 * time.Second):
+		b.input.Close()
+		t.Fatal("لم تنته عملية Git في المهلة")
+	}
+}
+
+func TestNestedTreeAndSHA256(t *testing.T) {
+	p := project{t, t.TempDir()}
+	p.git("init", "-q", "-b", "base", "--object-format=sha256")
+	p.git("config", "user.email", "synthetic@example.invalid")
+	p.git("config", "user.name", "synthetic")
+	if os.Mkdir(filepath.Join(p.root, "nested"), 0700) != nil {
+		t.Fatal("تعذّر إعداد الشجرة")
+	}
+	p.write("nested/file", "password="+secret)
+	p.commit()
+	if s := p.scan(Defaults()); !s.Complete || s.Entries != 1 || len(s.Findings) != 1 || s.Findings[0].File != 1 || len(s.Findings[0].Commit) != 64 {
+		t.Fatal("إخفاق التحقق من شجرة متداخلة")
+	}
+	p.write(".git/refs/heads/missing", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n")
+	o := Defaults()
+	o.All = true
+	if s := p.scan(o); s.Complete {
+		t.Fatal("مرجع إلى كائن مفقود")
+	}
+}
+
+func TestLocalSettingsIgnored(t *testing.T) {
+	p := create(t)
+	p.write("a", "password="+secret)
+	p.commit()
+	p.write(".git/config", "[core]\nrepositoryformatversion=999\nworktree=unrelated\n[extensions]\nunknownFeature=true\n")
+	if s := p.scan(Defaults()); !s.Complete || len(s.Findings) != 1 {
+		t.Fatal("تأثرت نسخة الفحص بإعدادات المشروع")
+	}
+}
