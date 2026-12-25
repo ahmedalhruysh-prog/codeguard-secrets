@@ -60,4 +60,5 @@ jobs:
       - run: git version
       - run: go test -count=1 -v ./gitscan
       - run: go test -count=1 -v ./findings
-      - run: go test -count=1 -run "TestHistory|TestBaseline" ./cmd/codeguard
+      - run: go test -count=1 ./policy ./reporting ./config
+      - run: go test -count=1 -run "TestHistory|TestBaseline|TestReports" ./cmd/codeguard

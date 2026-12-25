@@ -1,0 +1,175 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "config-1"
+    },
+    "mode": {
+      "enum": [
+        "worktree",
+        "git",
+        "both"
+      ]
+    },
+    "workers": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "maxFiles": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "maxCommits": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "maxFindings": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "maxFileBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 67108864
+    },
+    "maxTotalBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10737418240
+    },
+    "disabledRules": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 22,
+      "items": {
+        "enum": [
+          "aws-access-key",
+          "aws-secret-key",
+          "azure-client-secret",
+          "azure-sas",
+          "azure-storage",
+          "bearer-token",
+          "credential-assignment",
+          "database-dsn",
+          "database-uri",
+          "firebase-key",
+          "firebase-messaging",
+          "github-token",
+          "gitlab-token",
+          "google-api-key",
+          "google-oauth",
+          "high-entropy",
+          "jwt",
+          "openai-key",
+          "private-key",
+          "slack-token",
+          "slack-webhook",
+          "ssh-private-key",
+          "stripe-key"
+        ]
+      }
+    },
+    "format": {
+      "enum": [
+        "json",
+        "sarif",
+        "csv",
+        "html",
+        "text"
+      ]
+    },
+    "summaryOnly": {
+      "type": "boolean"
+    },
+    "compare": {
+      "type": "boolean"
+    },
+    "allowlist": {
+      "type": "boolean"
+    },
+    "profile": {
+      "enum": [
+        "strict",
+        "balanced",
+        "permissive",
+        "custom"
+      ]
+    },
+    "minSeverity": {
+      "enum": [
+        "",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "minConfidence": {
+      "enum": [
+        "",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "maxNew": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "if": {
+    "required": [
+      "profile"
+    ],
+    "properties": {
+      "profile": {
+        "const": "custom"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "minSeverity",
+      "minConfidence"
+    ],
+    "properties": {
+      "minSeverity": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "minConfidence": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "minSeverity": {
+        "const": ""
+      },
+      "minConfidence": {
+        "const": ""
+      },
+      "maxNew": {
+        "const": 0
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "إعدادات الفحص والقبول"
+}

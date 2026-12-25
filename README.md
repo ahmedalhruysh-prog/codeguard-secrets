@@ -445,3 +445,40 @@ codeguard baseline compare --store "$STORE" --mode both --allowlist .
 ```
 
 اقرأ [دليل البصمات والمفاتيح والحدود](findings/README.md) قبل نشر تقارير الإدارة أو تدوير المفتاح. العقود الجديدة هي [التقرير](schema/report-findings-v2.json) و[خط الأساس](schema/baseline-v2.json) و[الاستثناءات](schema/allowlist-v1.json). لا تتطلب أوامر `scan` و`git` السابقة مخزناً ولا تتضمن مخرجاتها الهويات المستقرة.
+
+## المرحلة السادسة — التقارير والسياسات والإعدادات
+
+شغّل الأوامر من جذر المشروع. يجري كل أمر فحصاً جديداً محلياً. لا يلزم مخزن لإنتاج تقرير عابر.
+
+```sh
+codeguard report generate --format text .
+codeguard report generate --mode both --format sarif --workers 4 .
+codeguard policy evaluate --policy balanced --format json .
+codeguard policy validate --policy custom --min-severity high --min-confidence medium --max-new 1
+codeguard report generate --format html --summary-only .
+codeguard report generate --format csv --max-files 5000 .
+```
+
+لإعداد مخزن جديد، اختر أباً خاصاً موثوقاً خارج المشروع. لا تستبدل الأداة ملفات قائمة.
+
+```sh
+STORE="$HOME/.codeguard-reports"
+codeguard baseline init --store "$STORE"
+codeguard config init --store "$STORE"
+codeguard config validate --store "$STORE"
+codeguard config show --store "$STORE"
+codeguard report generate --store "$STORE" --config --format text .
+```
+
+يطبع `config init` بلا خيارات قالب JSON. يقرأ الفحص `config.json` من المخزن المحدد عند تمرير `--config` فقط. تعلو خيارات CLI على الملف، ويعلو الملف على القيم الافتراضية. راجع التغطية والخيارات الفعلية قبل تمرير `--approve-policy`. يُحظر تعطيل القواعد ضمنياً.
+
+| السياسة | أدنى خطورة | أدنى ثقة | المواضع النشطة المطابقة المسموحة |
+|---|---|---|---|
+| `strict` الافتراضية | low | low | 0 |
+| `balanced` | medium | medium | 0 |
+| `permissive` | high | high | 0 |
+| `custom` | يحدده المستخدم | يحدده المستخدم | `--max-new` من 0 إلى 10000 |
+
+يعني رمز الخروج `0` القبول أو نجاح أمر إداري، و`1` مخالفة السياسة، و`2` فحصاً غير مكتمل، و`3` خطأ إعدادات أو تشغيل. لا تقبل أي سياسة فحصاً جزئياً. تستمر أوامر المراحل السابقة بعقودها الأصلية عند عدم اختيار واجهة التقارير.
+
+راجع [دليل التشغيل والأمان والقياسات](reporting/README.md) و[مخطط الإعدادات والسياسات](schema/config-v1.json) و[مخطط التقارير](schema/reporting-v1.json).

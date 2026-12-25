@@ -10,7 +10,8 @@ import sys
 import tempfile
 import time
 
-binary = Path("bin/codeguard").resolve()
+binary = Path(os.environ.get("CODEGUARD_BINARY", "bin/codeguard")).resolve()
+reporting = sys.argv[1:] == ["--report"]
 legacy = sys.argv[1:] == ["--legacy"]
 rng = random.Random(71393)
 values = ["".join(rng.choices(string.ascii_letters + string.digits, k=36)) for _ in range(120)]
@@ -24,6 +25,8 @@ def check(ok):
 def run(action):
     args = (["scan", "."] if legacy else
             ["baseline", action, "--store", str(store), "."])
+    if reporting:
+        args = ["report", "generate", "."]
     with tempfile.TemporaryFile() as output:
         start = time.monotonic()
         p = subprocess.Popen([binary, *args], cwd=root, stdout=output, stderr=subprocess.STDOUT)
@@ -34,7 +37,10 @@ def run(action):
         wire = output.read()
     check(p.returncode == 1 and all(v.encode() not in wire for v in values))
     report = json.loads(wire)
-    check(report["complete"])
+    if reporting:
+        check(report["summary"]["complete"] and report["summary"]["decision"]["violations"] == 4000)
+    else:
+        check(report["complete"])
     return report, total / elapsed / 1e6, usage.ru_maxrss
 
 
@@ -54,13 +60,18 @@ with tempfile.TemporaryDirectory() as temp:
         payload = ("\n".join(rows) + "\n" + "ordinary line\n" * 5000).encode()
         (root / f"{i:04d}").write_bytes(payload)
         total += len(payload)
-    if not legacy:
+    if not legacy and not reporting:
         check(subprocess.run([binary, "baseline", "init", "--store", str(store)],
                              cwd=root, capture_output=True).returncode == 0)
     rounds = [run("scan") for _ in range(3)]
     r = rounds[-1][0]
     print(total, "بايت، وسيط السرعة والذاكرة", *(round(statistics.median(x[i] for x in rounds), 2) for i in (1, 2)))
-    if legacy:
+    if reporting:
+        items = r["rows"]
+        hits = {(x["file"], x["line"]) for x in items}
+        check(r["summary"]["raw"] == r["summary"]["occurrences"] == len(items) == 4000)
+        check(len({x["group"] for x in items}) == r["summary"]["unique"] == 100)
+    elif legacy:
         items = r["findings"]
         hits = {(x["file"], x["line"]) for x in items}
     else:
@@ -74,7 +85,7 @@ with tempfile.TemporaryDirectory() as temp:
     print(len(items), f"TP={tp} TN={tn} FP={fp} FN={fn} Precision={tp/(tp+fp):.2%}",
           f"Recall={tp/(tp+fn):.2%} F1={2*tp/(2*tp+fp+fn):.2%}")
     check(tp == tn == 4000 and fp == fn == 0)
-    if not legacy:
+    if not legacy and not reporting:
         assigned, origins = {}, {}
         for identity, loc in items:
             n = expected[loc["fileId"], loc["line"]]

@@ -166,3 +166,51 @@ with tempfile.TemporaryDirectory() as directory:
     control.write_text('{"raw":"synthetic-canary"}')
     execute("compare", 2, "--allowlist")
 print("نجحت مخططات إدارة النتائج وخط الأساس والاستثناءات")
+
+# اختبار الصيغ على فحص حقيقي واختبار الثبات بعد استبعاد المدة وعدد العمال.
+import csv
+import io
+import os
+from jsonschema import Draft4Validator
+
+settings = contract("config")
+rendered = contract("reporting")
+binary = str(Path(sys.argv[1]).resolve())
+defaults = json.loads(subprocess.check_output([binary, "config", "init"]))
+check(settings.is_valid(defaults) and not settings.is_valid(dict(defaults, workers=0)))
+check(not settings.is_valid(dict(defaults, profile="custom")))
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    (root / "=sensitive-name").write_bytes(b"password=synthetic-canary\npassword=synthetic-canary")
+    (root / "config.json").write_bytes(b'{"version":"config-1","profile":"permissive"}')
+
+    def generate(fmt, *options, code=1):
+        p = subprocess.run([binary, "report", "generate", "--format", fmt, *options, "."],
+                           cwd=root, capture_output=True, timeout=20)
+        check(p.returncode == code and all(v not in p.stdout + p.stderr for v in
+              [b"synthetic-canary", b"sensitive-name", b"\x1b"]))
+        return p.stdout
+
+    def stable(workers):
+        r = json.loads(generate("json", "--workers", str(workers)))
+        check(rendered.is_valid(r) and len(r["rows"]) == 2 and r["summary"]["unique"] == 1)
+        check(not rendered.is_valid(dict(r, secret="bad")))
+        del r["summary"]["durationMs"], r["summary"]["options"]["workers"]
+        return r
+
+    check(stable(1) == stable(8))
+    check(not json.loads(generate("json", "--summary-only"))["rows"])
+    check(rendered.is_valid(json.loads(generate("json", "--max-findings", "1", code=2))))
+    sarif = json.loads(generate("sarif"))
+    check(sarif["version"] == "2.1.0" and len(sarif["runs"][0]["results"]) == 2)
+    if os.environ.get("SARIF_SCHEMA"):
+        validator = Draft4Validator(json.loads(Path(os.environ["SARIF_SCHEMA"]).read_text()))
+        check(validator.is_valid(sarif) and validator.is_valid(json.loads(generate("sarif", "--summary-only"))))
+        print("نجح التحقق بمخطط OASIS المحلي")
+    lines = list(csv.reader(io.StringIO(generate("csv").decode())))
+    check(len(lines) == 4 and all(len(row) == 13 for row in lines))
+    check(all(not cell.startswith(("=", "+", "-", "@", "\t", "\r")) for row in lines for cell in row))
+    html = generate("html")
+    check(b"default-src 'none'" in html and b"<script" not in html and b"http" not in html.replace(b"http-equiv", b""))
+    check("مواضع" in generate("text").decode())
+print("نجح اختبار الإعدادات وصيغ التقرير الخمس")

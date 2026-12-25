@@ -29,7 +29,14 @@ with tempfile.TemporaryDirectory() as directory:
     report = json.loads(result.stdout)
     check(report["complete"] and report["scanned"] == report["secrets"] == 1)
     check(report["findings"][0]["path"] is None and source.read_bytes() == data)
-print("نجح فحص المجلد المركب للقراءة فقط")
+    result = subprocess.run([
+        "docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
+        "--mount", f"type=bind,src={root},dst=/project,readonly", "-w", "/project",
+        image, "report", "generate", "--format", "sarif", "."
+    ], capture_output=True, timeout=30)
+    check(result.returncode == 1 and data.split(b"=")[1] not in result.stdout + result.stderr)
+    check(json.loads(result.stdout)["runs"][0]["properties"]["unique"] == 1)
+print("نجح فحص المجلد المركب للقراءة فقط وإنتاج SARIF")
 
 # نركّب مجلداً آخر داخل المشروع للتأكد من عدم عبور حدود التركيب.
 with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as external:
