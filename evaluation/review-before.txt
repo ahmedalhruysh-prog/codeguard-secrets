@@ -1,0 +1,56 @@
+عينة الضبط 1472
+TP=732 FP=0 TN=736 FN=4
+Precision=100.0000% Recall=99.4565% F1=99.7275% FPR=0.0000%
+عينة الانحدار 1600
+TP=800 FP=0 TN=800 FN=0
+Precision=100.0000% Recall=100.0000% F1=100.0000% FPR=0.0000%
+عينة المراجعة السابقة 2000
+TP=1000 FP=0 TN=1000 FN=0
+Precision=100.0000% Recall=100.0000% F1=100.0000% FPR=0.0000%
+aws-access-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+aws-secret-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+azure-client-secret 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+azure-sas 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+azure-storage 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+bearer-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+credential-assignment 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+database-dsn 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+database-uri 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+firebase-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+firebase-messaging 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+github-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+gitlab-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+google-api-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+google-oauth 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+high-entropy 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+jwt 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+openai-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+private-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+slack-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+slack-webhook 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+ssh-private-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+stripe-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+any 920 0 920 0 100.00% 100.00% 100.00% 0.00%
+المشاريع الستة 1080 0 1080 0 Precision=100.00% Recall=100.00% F1=100.00% FPR=0.00%
+TP=400 FP=0 TN=400 FN=0 Precision=100.00% Recall=100.00% F1=100.00% FPR=0.00%
+4000 TP=4000 TN=4000 FP=0 FN=0 Precision=100.00% Recall=100.00% F1=100.00%
+4000 TP=4000 TN=4000 FP=0 FN=0 Precision=100.00% Recall=100.00% F1=100.00%
+
+goos: linux
+goarch: amd64
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+cpu: AMD EPYC 9V74 80-Core Processor
+BenchmarkAdvanced/Positive-4         	  101452	     11147 ns/op	   4.31 MB/s	    1914 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4         	  102848	     12633 ns/op	   3.80 MB/s	    1920 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4         	  106393	     12279 ns/op	   3.91 MB/s	    1921 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4          	   66319	     18497 ns/op	   3.46 MB/s	    2065 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4          	   70641	     18292 ns/op	   3.50 MB/s	    2063 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4          	   60002	     18974 ns/op	   3.37 MB/s	    2071 B/op	      19 allocs/op
+BenchmarkAdvanced/Clean-4            	 8657642	       138.2 ns/op	 282.27 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4            	 7347274	       141.6 ns/op	 275.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4            	 9102831	       134.4 ns/op	 290.19 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Mixed-4            	      48	  22110931 ns/op	  61.55 MB/s	 2616397 B/op	   22573 allocs/op
+BenchmarkAdvanced/Mixed-4            	      54	  22348013 ns/op	  60.90 MB/s	 2607804 B/op	   22571 allocs/op
+BenchmarkAdvanced/Mixed-4            	      58	  21465086 ns/op	  63.40 MB/s	 2615488 B/op	   22573 allocs/op
+PASS
+ok  	github.com/ahmedalhruysh-prog/codeguard-secrets/detectors	14.383s

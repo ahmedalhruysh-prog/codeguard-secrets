@@ -39,3 +39,5 @@ quality: build
 	python3 scripts/policy-quality.py
 	python3 scripts/report-memory.py
 	@python3 evaluation/holdout.py > bin/holdout.txt && diff -u evaluation/after.txt bin/holdout.txt
+	@python3 evaluation/challenge.py bin/codeguard > bin/challenge.txt && diff -u evaluation/challenge-after.txt bin/challenge.txt
+	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u evaluation/verification-after.txt bin/verification.txt

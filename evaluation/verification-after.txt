@@ -1,0 +1,12 @@
+rule TP FP TN FN Precision Recall F1 FPR
+any 332 0 336 4 100.00 98.81 99.40 0.00
+azure-client-secret 24 0 648 0 100.00 100.00 100.00 0.00
+cohere-key 24 0 648 0 100.00 100.00 100.00 0.00
+credential-assignment 116 0 552 4 100.00 96.67 98.31 0.00
+docker-token 24 0 648 0 100.00 100.00 100.00 0.00
+github-token 24 0 648 0 100.00 100.00 100.00 0.00
+gitlab-token 24 0 648 0 100.00 100.00 100.00 0.00
+high-entropy 24 0 648 0 100.00 100.00 100.00 0.00
+npm-token 24 0 648 0 100.00 100.00 100.00 0.00
+openai-key 24 0 648 0 100.00 100.00 100.00 0.00
+telegram-token 24 0 648 0 100.00 100.00 100.00 0.00
