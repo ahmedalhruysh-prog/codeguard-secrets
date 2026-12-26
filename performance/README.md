@@ -89,3 +89,7 @@ python3 performance/workload.py "$OLD" "$NEW" --stress
 python3 evaluation/rss.py "$OLD" "$NEW"
 python3 performance/history.py "$NEW"
 ```
+
+### تدقيق المهلة على Windows
+
+أخفقت بعض تكرارات TestStreamBudget في [الرفع](https://github.com/ahmedalhruysh-prog/codeguard-secrets/actions/runs/52013465233) و[الطلب](https://github.com/ahmedalhruysh-prog/codeguard-secrets/actions/runs/52013495245). لم تحدد السجلات الأولى رقم الحالة. يحاكي TestDelayedSignal انقضاء الموعد قبل وصول إشعار المؤقت، وهي نافذة كانت تسمح بقراءة إضافية. نحسب الموعد من بداية تهيئة الإلغاء ونفحص الساعة مباشرة عند القراءة وقبل قبول النتيجة. أبقينا اختبار النانوثانية والتكرارات وأضفنا تشخيصاً عددياً. لا يثبت ذلك أن للإخفاق التاريخي في المرحلة السادسة السبب نفسه. سبقت قياسات الأداء هذا التعديل المحدود بالمهلة والتدفق.

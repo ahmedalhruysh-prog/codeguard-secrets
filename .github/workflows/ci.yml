@@ -101,6 +101,7 @@ jobs:
                   $frames++
                 }
                 if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|OnceFlagUsage|StreamBudget|ManagedBudget|Reports|ReportsPolicyBoundaries)$') { $seen++ }
+                if ($_ -match 'budget-case=[0-9]+ code=[0-9]+') { Write-Host "::error::$case $($Matches[0])" }
                 if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
                 elseif ($_ -match '^--- FAIL: (Test[A-Za-z]+)') { Write-Host "::error::$case $($Matches[1])" }
               }

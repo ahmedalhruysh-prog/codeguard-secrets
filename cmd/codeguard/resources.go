@@ -29,11 +29,12 @@ func (b budget) valid() bool {
 }
 
 func (b budget) start() (context.Context, context.CancelFunc) {
+	deadline := time.Now().Add(b.timeout)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	if b.timeout == 0 {
 		return ctx, stop
 	}
-	ctx, cancel := context.WithTimeout(ctx, b.timeout)
+	ctx, cancel := context.WithDeadline(ctx, deadline)
 	return ctx, func() { cancel(); stop() }
 }
 
@@ -51,8 +52,19 @@ type guardedReader struct {
 	left int64
 }
 
+// قد يتأخر إشعار المؤقت عن الموعد الفعلي عند جدولة قراءة قصيرة.
+func streamError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if d, ok := ctx.Deadline(); ok && !time.Now().Before(d) {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
 func (r *guardedReader) Read(p []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
+	if err := streamError(r.ctx); err != nil {
 		return 0, err
 	}
 	if r.left == 0 {

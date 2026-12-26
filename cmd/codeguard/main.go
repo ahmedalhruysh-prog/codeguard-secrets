@@ -172,7 +172,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 	} else {
 		report, err = engine.ScanSource(in, path)
 	}
-	if ctx.Err() != nil {
+	if streamError(ctx) != nil {
 		fmt.Fprintln(diag, "الفحص غير مكتمل بسبب الإلغاء أو انقضاء المهلة")
 		return 2
 	}

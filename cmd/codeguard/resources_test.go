@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
 )
@@ -26,7 +28,7 @@ func TestStreamBudget(t *testing.T) {
 		var out, diag bytes.Buffer
 		input := strings.NewReader(tc.line)
 		if code := run(append([]string{"scan"}, tc.args...), input, &out, &diag, e); code != tc.code || strings.Contains(out.String()+diag.String(), "synthetic-canary") || len(tc.line) > 10000 && input.Len() == 0 {
-			t.Errorf("فشل حد التدفق %d", i)
+			t.Errorf("فشل حد التدفق budget-case=%d code=%d", i, code)
 		}
 	}
 }
@@ -48,5 +50,18 @@ func TestManagedBudget(t *testing.T) {
 		if code != 2 || !bytes.Contains(out.Bytes(), []byte(`"complete":false`)) || bytes.Contains(out.Bytes(), []byte("synthetic-unique")) {
 			t.Error("لم يُرفض نقص التغطية", code)
 		}
+	}
+}
+
+// نحاكي مؤقتاً انتهى أجله ولم يُجدول إشعاره بعد.
+type delayedSignal struct{ context.Context }
+
+func (delayedSignal) Deadline() (time.Time, bool) { return time.Now().Add(-time.Second), true }
+
+func TestDelayedSignal(t *testing.T) {
+	input := strings.NewReader("ordinary")
+	r := guardedReader{ctx: delayedSignal{t.Context()}, src: input, left: -1}
+	if n, err := r.Read(make([]byte, 1)); err != context.DeadlineExceeded || n != 0 || input.Len() != 8 {
+		t.Fatal("تجاوزت القراءة الموعد قبل وصول الإشعار")
 	}
 }
