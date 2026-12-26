@@ -22,6 +22,7 @@ fuzz:
 	go test ./gitscan -run='^$$' -fuzz='^FuzzTree$$' -fuzztime=$(FUZZTIME)
 	go test ./detectors -run='^$$' -fuzz='^FuzzRepeatAndEncoding$$' -fuzztime=$(FUZZTIME)
 	go test ./detectors -run='^$$' -fuzz='^FuzzAdvanced$$' -fuzztime=$(FUZZTIME)
+	go test ./detectors -run='^$$' -fuzz='^FuzzPrefilter$$' -fuzztime=$(FUZZTIME)
 	go test ./detectors -run='^$$' -fuzz='^FuzzEscapes$$' -fuzztime=$(FUZZTIME)
 	go test ./discovery -run='^$$' -fuzz='^FuzzPatterns$$' -fuzztime=$(FUZZTIME)
 	go test ./cmd/codeguard -run='^$$' -fuzz='^FuzzNoLeak$$' -fuzztime=$(FUZZTIME)
@@ -40,4 +41,5 @@ quality: build
 	python3 scripts/report-memory.py
 	@python3 evaluation/holdout.py > bin/holdout.txt && diff -u evaluation/after.txt bin/holdout.txt
 	@python3 evaluation/challenge.py bin/codeguard > bin/challenge.txt && diff -u evaluation/challenge-after.txt bin/challenge.txt
-	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u evaluation/verification-after.txt bin/verification.txt
+	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u performance/regression.txt bin/verification.txt
+	@python3 performance/evaluate.py bin/codeguard > bin/phase8.txt && diff -u performance/eval-after.txt bin/phase8.txt

@@ -1,13 +1,10 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
-	"os"
-	"os/signal"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/findings"
 )
@@ -25,6 +22,7 @@ func baseline(args []string, out, diag io.Writer) int {
 	}
 	f := flag.NewFlagSet("baseline", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
+	bgt := bindBudget(f)
 	path := f.String("store", "", "")
 	action := args[0]
 	var o findings.Options
@@ -50,7 +48,9 @@ func baseline(args []string, out, diag io.Writer) int {
 	default:
 		return fail()
 	}
-	if f.Parse(args[1:]) != nil || *path == "" || f.NArg() > 1 || f.NArg() == 1 && f.Arg(0) != "." {
+	ids := f.Int("max-identities", 10000, "")
+	objects := f.Int("max-objects", 100000, "")
+	if f.Parse(args[1:]) != nil || !bgt.valid() || *ids < 1 || *ids > 10000 || *objects < 1 || *objects > 100000 || *path == "" || f.NArg() > 1 || f.NArg() == 1 && f.Arg(0) != "." {
 		return fail()
 	}
 	if action == "init" {
@@ -79,7 +79,10 @@ func baseline(args []string, out, diag io.Writer) int {
 		}
 		return 0
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	o.MaxIdentities = *ids
+	o.MaxObjects = *objects
+	o.DecodeBytes = bgt.decode
+	ctx, stop := bgt.start()
 	defer stop()
 	report, err := store.Run(ctx, action, o)
 	if err != nil || json.NewEncoder(out).Encode(report) != nil {

@@ -1,0 +1,493 @@
+bench
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 2014423	       145.5 ns/op	 267.97 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 2082403	       144.3 ns/op	 270.27 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 1900663	       152.2 ns/op	 256.28 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	   26566	     10898 ns/op	   4.40 MB/s	    1866 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	   26936	     10638 ns/op	   4.51 MB/s	    1865 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	   30916	      9859 ns/op	   4.87 MB/s	    1865 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   18288	     16031 ns/op	   3.99 MB/s	    2012 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   17976	     16527 ns/op	   3.87 MB/s	    2020 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   19507	     15821 ns/op	   4.05 MB/s	    2011 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      15	  23085331 ns/op	  58.95 MB/s	 2527760 B/op	   22558 allocs/op
+BenchmarkAdvanced/Mixed-4         	      15	  19018658 ns/op	  71.56 MB/s	 2525078 B/op	   22556 allocs/op
+BenchmarkAdvanced/Mixed-4         	      15	  19459850 ns/op	  69.93 MB/s	 2530476 B/op	   22558 allocs/op
+BenchmarkAssignment-4             	41343378	         7.004 ns/op	3569.39 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAssignment-4             	42955032	         6.870 ns/op	3639.17 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAssignment-4             	46054000	         6.660 ns/op	3753.89 MB/s	       0 B/op	       0 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/discovery
+BenchmarkDirectory-4   	      13	  27376054 ns/op	 4645072 B/op	   36960 allocs/op
+BenchmarkDirectory-4   	      12	  23504563 ns/op	 4625992 B/op	   36954 allocs/op
+BenchmarkDirectory-4   	      12	  23339335 ns/op	 4625331 B/op	   36954 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/findings
+BenchmarkGroup-4   	    2971	     99758 ns/op	  134789 B/op	    1299 allocs/op
+BenchmarkGroup-4   	    2745	     98375 ns/op	  134788 B/op	    1299 allocs/op
+BenchmarkGroup-4   	    2570	     98203 ns/op	  134791 B/op	    1299 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/gitscan
+BenchmarkHistory-4   	       9	  29015708 ns/op	  48.25 MB/s	 1294026 B/op	    3628 allocs/op
+BenchmarkHistory-4   	       9	  28962518 ns/op	  48.34 MB/s	 1291437 B/op	    3619 allocs/op
+BenchmarkHistory-4   	      10	  27598401 ns/op	  50.73 MB/s	 1287572 B/op	    3614 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/reporting
+BenchmarkRender/json-4         	      70	   4162605 ns/op	    810834 bytes/report	 1620898 B/op	    4092 allocs/op
+BenchmarkRender/json-4         	      66	   4173512 ns/op	    810834 bytes/report	 1568278 B/op	    4083 allocs/op
+BenchmarkRender/json-4         	      74	   4218966 ns/op	    810834 bytes/report	 1666594 B/op	    4084 allocs/op
+BenchmarkRender/sarif-4        	      30	   8896062 ns/op	   2037873 bytes/report	 7039468 B/op	   12138 allocs/op
+BenchmarkRender/sarif-4        	      36	  11461909 ns/op	   2037873 bytes/report	 7027575 B/op	   12128 allocs/op
+BenchmarkRender/sarif-4        	      30	   8518374 ns/op	   2037873 bytes/report	 7039357 B/op	   12130 allocs/op
+BenchmarkRender/csv-4          	      84	   3816210 ns/op	    367069 bytes/report	 1704079 B/op	   11897 allocs/op
+BenchmarkRender/csv-4          	      69	   4084979 ns/op	    367069 bytes/report	 1704837 B/op	   11896 allocs/op
+BenchmarkRender/csv-4          	      86	   4236982 ns/op	    367069 bytes/report	 1703891 B/op	   11897 allocs/op
+BenchmarkRender/html-4         	       7	  40695038 ns/op	    715675 bytes/report	 8421515 B/op	  279885 allocs/op
+BenchmarkRender/html-4         	       7	  41079680 ns/op	    715675 bytes/report	 8419262 B/op	  279865 allocs/op
+BenchmarkRender/html-4         	       7	  51810416 ns/op	    715675 bytes/report	 8418826 B/op	  279863 allocs/op
+BenchmarkRender/text-4         	      64	   4248290 ns/op	    327198 bytes/report	 1918705 B/op	   39606 allocs/op
+BenchmarkRender/text-4         	      82	   4167369 ns/op	    327198 bytes/report	 1917562 B/op	   39606 allocs/op
+BenchmarkRender/text-4         	      80	   4008070 ns/op	    327198 bytes/report	 1917932 B/op	   39607 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/scan
+BenchmarkScan/Positive-4         	   30241	      9027 ns/op	   2.88 MB/s	   33494 B/op	      11 allocs/op
+BenchmarkScan/Positive-4         	   31648	      8780 ns/op	   2.96 MB/s	   33476 B/op	      11 allocs/op
+BenchmarkScan/Positive-4         	   35215	      7853 ns/op	   3.31 MB/s	   33483 B/op	      11 allocs/op
+BenchmarkScan/Negative-4         	   20490	     13345 ns/op	   1.95 MB/s	   33129 B/op	       4 allocs/op
+BenchmarkScan/Negative-4         	   30070	      9964 ns/op	   2.61 MB/s	   33125 B/op	       4 allocs/op
+BenchmarkScan/Negative-4         	   32289	      8126 ns/op	   3.20 MB/s	   33077 B/op	       4 allocs/op
+BenchmarkScan/LargeFile-4        	      10	  27004097 ns/op	 512.68 MB/s	 5987092 B/op	   57389 allocs/op
+BenchmarkScan/LargeFile-4        	      10	  26845021 ns/op	 515.72 MB/s	 5994552 B/op	   57390 allocs/op
+BenchmarkScan/LargeFile-4        	      12	  24910158 ns/op	 555.78 MB/s	 5983192 B/op	   57387 allocs/op
+advanced
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 8398563	       146.6 ns/op	 265.98 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 8788911	       142.8 ns/op	 273.04 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 8783725	       141.2 ns/op	 276.29 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 8134502	       144.8 ns/op	 269.25 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 8389190	       139.8 ns/op	 278.99 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	  107890	     10619 ns/op	   4.52 MB/s	    1865 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	  116220	     10315 ns/op	   4.65 MB/s	    1865 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	  110564	     10623 ns/op	   4.52 MB/s	    1864 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	  102362	     11180 ns/op	   4.29 MB/s	    1865 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	   97129	     12374 ns/op	   3.88 MB/s	    1866 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   72890	     17052 ns/op	   3.75 MB/s	    2007 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   70922	     16104 ns/op	   3.97 MB/s	    2009 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   73602	     17596 ns/op	   3.64 MB/s	    2011 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   74188	     16668 ns/op	   3.84 MB/s	    2011 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   72362	     16530 ns/op	   3.87 MB/s	    2010 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      60	  21893201 ns/op	  62.16 MB/s	 2526373 B/op	   22557 allocs/op
+BenchmarkAdvanced/Mixed-4         	      58	  21641307 ns/op	  62.88 MB/s	 2531558 B/op	   22559 allocs/op
+BenchmarkAdvanced/Mixed-4         	      56	  22064114 ns/op	  61.68 MB/s	 2526213 B/op	   22557 allocs/op
+BenchmarkAdvanced/Mixed-4         	      66	  19326397 ns/op	  70.42 MB/s	 2524991 B/op	   22556 allocs/op
+BenchmarkAdvanced/Mixed-4         	      58	  19787391 ns/op	  68.78 MB/s	 2523627 B/op	   22556 allocs/op
+quality
+عينة الضبط 1472
+TP=736 FP=0 TN=736 FN=0
+Precision=100.0000% Recall=100.0000% F1=100.0000% FPR=0.0000%
+عينة الانحدار 1600
+TP=800 FP=0 TN=800 FN=0
+Precision=100.0000% Recall=100.0000% F1=100.0000% FPR=0.0000%
+عينة المراجعة السابقة 2000
+TP=1000 FP=0 TN=1000 FN=0
+Precision=100.0000% Recall=100.0000% F1=100.0000% FPR=0.0000%
+aws-access-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+aws-secret-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+azure-client-secret 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+azure-sas 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+azure-storage 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+bearer-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+credential-assignment 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+database-dsn 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+database-uri 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+firebase-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+firebase-messaging 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+github-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+gitlab-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+google-api-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+google-oauth 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+high-entropy 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+jwt 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+openai-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+private-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+slack-token 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+slack-webhook 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+ssh-private-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+stripe-key 40 0 1800 0 100.00% 100.00% 100.00% 0.00%
+any 920 0 920 0 100.00% 100.00% 100.00% 0.00%
+المشاريع الستة 1080 0 1080 0 Precision=100.00% Recall=100.00% F1=100.00% FPR=0.00%
+TP=400 FP=0 TN=400 FN=0 Precision=100.00% Recall=100.00% F1=100.00% FPR=0.00%
+4000 TP=4000 TN=4000 FP=0 FN=0 Precision=100.00% Recall=100.00% F1=100.00%
+4000 TP=4000 TN=4000 FP=0 FN=0 Precision=100.00% Recall=100.00% F1=100.00%
+audit
+{"tp": 90, "fp": 0, "tn": 90, "fn": 0, "precision": 1.0, "recall": 1.0}
+memory
+العمال 1، الذروة 25652 كيبيبايت، المدة 215 مللي ثانية
+العمال 4، الذروة 25264 كيبيبايت، المدة 221 مللي ثانية
+العمال 32، الذروة 27700 كيبيبايت، المدة 251 مللي ثانية
+gitstress
+1 1 0 0 {'size': 1} 0.021
+1 1 1 17000000 {} 0.226
+عمق الفروق الفعلي 49
+96 96 96 7983946 {} 0.194
+1 5000 1 13 {} 0.075
+1000 1000 1 13 {'commits': 1} 1.559
+1001 6000 1 13 {} 1.587
+gitstress2
+1 1 0 0 {'size': 1} 0.019
+1 1 1 17000000 {} 0.193
+عمق الفروق الفعلي 49
+96 96 96 7983946 {} 0.191
+1 5000 1 13 {} 0.056
+1000 1000 1 13 {'commits': 1} 1.733
+1001 6000 1 13 {} 1.804
+gitstress3
+1 1 0 0 {'size': 1} 0.025
+1 1 1 17000000 {} 0.293
+عمق الفروق الفعلي 49
+96 96 96 7983946 {} 0.239
+1 5000 1 13 {} 0.079
+1000 1000 1 13 {'commits': 1} 1.804
+1001 6000 1 13 {} 1.89
+codeguard.block.txt
+Showing nodes accounting for 344.12ms, 99.93% of 344.38ms total
+  160.28ms 46.54% 46.54%   160.28ms 46.54%  runtime.chanrecv1
+  152.60ms 44.31% 90.86%   152.60ms 44.31%  runtime.selectgo
+   31.24ms  9.07% 99.93%    31.24ms  9.07%  runtime.chanrecv2
+         0     0% 99.93%    45.46ms 13.20%  cmd/codeguard.TestConcurrentChange
+         0     0% 99.93%    20.59ms  5.98%  cmd/codeguard.TestConcurrentChange.func1
+         0     0% 99.93%     3.47ms  1.01%  cmd/codeguard.TestLimitedOutputs
+codeguard.cpu.txt
+Showing nodes accounting for 60ms, 100% of 60ms total
+      20ms 33.33% 33.33%       20ms 33.33%  internal/runtime/syscall/linux.Syscall6
+      10ms 16.67% 50.00%       10ms 16.67%  bytes.(*Buffer).Write
+      10ms 16.67% 66.67%       10ms 16.67%  regexp.(*Regexp).tryBacktrack
+      10ms 16.67% 83.33%       10ms 16.67%  regexp/syntax.(*parser).maybeConcat
+      10ms 16.67%   100%       10ms 16.67%  runtime.futex
+         0     0%   100%       10ms 16.67%  encoding/json.(*Encoder).Encode
+codeguard.heap.txt
+Showing nodes accounting for 24.31MB, 75.14% of 32.34MB total
+   10.54MB 32.60% 32.60%    10.54MB 32.60%  regexp.mergeRuneSets.func2 (inline)
+    7.05MB 21.79% 54.39%     7.05MB 21.79%  regexp/syntax.(*compiler).inst
+    2.01MB  6.21% 60.60%    12.55MB 38.81%  regexp.makeOnePass.func1
+       2MB  6.18% 66.79%        2MB  6.18%  regexp/syntax.(*parser).newRegexp
+    1.55MB  4.78% 71.57%     1.55MB  4.78%  regexp.(*Regexp).get
+    1.16MB  3.58% 75.14%     1.16MB  3.58%  runtime/pprof.StartCPUProfile
+codeguard.live.txt
+Showing nodes accounting for 7725.16kB, 100% of 7725.16kB total
+ 4637.13kB 60.03% 60.03%  4637.13kB 60.03%  regexp.mergeRuneSets.func2 (inline)
+ 1545.02kB 20.00% 80.03%  6182.15kB 80.03%  regexp.makeOnePass.func1
+ 1030.01kB 13.33% 93.36%  1030.01kB 13.33%  regexp/syntax.(*compiler).inst (inline)
+     513kB  6.64%   100%      513kB  6.64%  runtime.mallocgc
+         0     0%   100%  1030.01kB 13.33%  detectors.init
+         0     0%   100%  6182.15kB 80.03%  gitscan.init
+codeguard.mutex.txt
+Showing nodes accounting for 245.72us, 100% of 245.72us total
+  177.24us 72.13% 72.13%   177.24us 72.13%  runtime.unlock (inline)
+   68.48us 27.87%   100%    68.48us 27.87%  runtime._LostContendedRuntimeLock
+         0     0%   100%    14.75us  6.00%  os/signal.NotifyContext.func1
+         0     0%   100%     7.32us  2.98%  runtime.(*mcache).nextFree
+         0     0%   100%     7.32us  2.98%  runtime.(*mcache).refill
+         0     0%   100%     7.32us  2.98%  runtime.(*mcentral).cacheSpan
+config.block.txt
+Showing nodes accounting for 2189.42us, 100% of 2189.42us total
+ 2189.42us   100%   100%  2189.42us   100%  runtime.chanrecv1
+         0     0%   100%    97.49us  4.45%  config.FuzzConfig
+         0     0%   100%  2091.93us 95.55%  main.main
+         0     0%   100%  2091.93us 95.55%  runtime.main
+         0     0%   100%   765.92us 34.98%  runtime/pprof.StopCPUProfile
+         0     0%   100%   765.92us 34.98%  sync.(*Once).Do (inline)
+config.cpu.txt
+Showing nodes accounting for 0, 0% of 0 total
+config.heap.txt
+Showing nodes accounting for 10440.66kB, 100% of 10440.66kB total
+ 5657.99kB 54.19% 54.19%  5657.99kB 54.19%  regexp.mergeRuneSets.func2 (inline)
+ 1538.25kB 14.73% 68.93%  1538.25kB 14.73%  runtime.mallocgc
+ 1184.27kB 11.34% 80.27%  1184.27kB 11.34%  runtime/pprof.StartCPUProfile
+ 1028.51kB  9.85% 90.12%  6686.49kB 64.04%  regexp.makeOnePass.func1
+  516.64kB  4.95% 95.07%   516.64kB  4.95%  regexp.onePassCopy
+     515kB  4.93%   100%      515kB  4.93%  regexp/syntax.(*compiler).inst
+config.live.txt
+Showing nodes accounting for 6688.50kB, 100% of 6688.50kB total
+ 3605.11kB 53.90% 53.90%  3605.11kB 53.90%  regexp.mergeRuneSets.func2 (inline)
+ 1538.25kB 23.00% 76.90%  1538.25kB 23.00%  runtime.mallocgc
+ 1028.51kB 15.38% 92.28%  4633.61kB 69.28%  regexp.makeOnePass.func1
+  516.64kB  7.72%   100%   516.64kB  7.72%  regexp.onePassCopy
+         0     0%   100%   516.64kB  7.72%  detectors.init
+         0     0%   100%  4633.61kB 69.28%  gitscan.init
+config.mutex.txt
+Showing nodes accounting for 126.10us, 100% of 126.10us total
+  126.10us   100%   100%   126.10us   100%  runtime.unlock (inline)
+         0     0%   100%   120.52us 95.58%  config.TestInvalid
+         0     0%   100%   120.52us 95.58%  internal/bytealg.MakeNoZero
+         0     0%   100%   120.52us 95.58%  runtime.(*mcache).allocLarge
+         0     0%   100%   120.52us 95.58%  runtime.copystack
+         0     0%   100%     4.30us  3.41%  runtime.forEachP
+detectors.block.txt
+Showing nodes accounting for 1698.44ms, 100% of 1698.44ms total
+ 1698.44ms   100%   100%  1698.44ms   100%  runtime.chanrecv1
+         0     0%   100%   703.86ms 41.44%  detectors.BenchmarkAdvanced
+         0     0%   100%   991.45ms 58.37%  main.main
+         0     0%   100%   991.45ms 58.37%  runtime.main
+         0     0%   100%  1585.19ms 93.33%  testing.(*B).Run
+         0     0%   100%  1585.19ms 93.33%  testing.(*B).run1
+detectors.cpu.txt
+Showing nodes accounting for 490ms, 46.67% of 1050ms total
+     170ms 16.19% 16.19%      320ms 30.48%  regexp.(*Regexp).tryBacktrack
+     150ms 14.29% 30.48%      150ms 14.29%  indexbytebody
+      50ms  4.76% 35.24%       50ms  4.76%  bytes.(*asciiSet).contains (inline)
+      40ms  3.81% 39.05%      120ms 11.43%  bytes.IndexAny
+      40ms  3.81% 42.86%       40ms  3.81%  indexbody
+      40ms  3.81% 46.67%       40ms  3.81%  regexp.(*bitState).shouldVisit (inline)
+detectors.heap.txt
+Showing nodes accounting for 80.43MB, 73.07% of 110.07MB total
+   25.51MB 23.18% 23.18%    25.51MB 23.18%  detectors.(*analysis).addTag
+   17.50MB 15.90% 39.08%    17.50MB 15.90%  regexp.(*Regexp).FindAllSubmatchIndex.func1
+   14.57MB 13.24% 52.32%    14.57MB 13.24%  regexp/syntax.(*compiler).inst
+    8.50MB  7.72% 60.04%    16.50MB 14.99%  crypto/internal/fips140/hmac.New[go.shape.interface { BlockSize int; Reset; Size int; Sum []uint8; Write  }]
+       8MB  7.27% 67.31%        8MB  7.27%  crypto/internal/fips140/sha256.New (inline)
+    6.33MB  5.76% 73.07%     6.33MB  5.76%  bufio.(*Scanner).Scan
+detectors.live.txt
+Showing nodes accounting for 1031.02kB, 100% of 1031.02kB total
+  518.02kB 50.24% 50.24%   518.02kB 50.24%  regexp/syntax.(*compiler).inst (inline)
+     513kB 49.76%   100%      513kB 49.76%  runtime.mallocgc
+         0     0%   100%   518.02kB 50.24%  detectors.init
+         0     0%   100%   518.02kB 50.24%  regexp.Compile (inline)
+         0     0%   100%   518.02kB 50.24%  regexp.MustCompile
+         0     0%   100%   518.02kB 50.24%  regexp.compile
+detectors.mutex.txt
+Showing nodes accounting for 1.58ms, 100% of 1.58ms total
+    1.28ms 81.46% 81.46%     1.28ms 81.46%  runtime.unlock (partial-inline)
+    0.29ms 18.54%   100%     0.29ms 18.54%  runtime._LostContendedRuntimeLock
+         0     0%   100%     0.01ms  0.67%  runtime.(*sweepLocked).sweep
+         0     0%   100%     0.01ms  0.67%  runtime.GC
+         0     0%   100%     0.03ms  2.03%  runtime.ReadMemStats
+         0     0%   100%     0.13ms  7.96%  runtime.findRunnable
+discovery.block.txt
+Showing nodes accounting for 1128.78ms, 100% of 1129.16ms total
+  568.89ms 50.38% 50.38%   568.89ms 50.38%  runtime.chanrecv2
+  483.24ms 42.80% 93.18%   483.24ms 42.80%  runtime.chanrecv1
+   76.65ms  6.79%   100%    76.65ms  6.79%  runtime.selectgo
+         0     0%   100%    76.65ms  6.79%  discovery.(*job).process
+         0     0%   100%    76.65ms  6.79%  discovery.(*job).process.func1
+         0     0%   100%    56.09ms  4.97%  discovery.(*walker).flush
+discovery.cpu.txt
+Showing nodes accounting for 440ms, 77.19% of 570ms total
+     310ms 54.39% 54.39%      310ms 54.39%  internal/runtime/syscall/linux.Syscall6
+      40ms  7.02% 61.40%       40ms  7.02%  runtime.futex
+      30ms  5.26% 66.67%       30ms  5.26%  runtime.memmove
+      20ms  3.51% 70.18%       30ms  5.26%  fmt.(*pp).printValue
+      20ms  3.51% 73.68%       30ms  5.26%  os.newFile
+      20ms  3.51% 77.19%       30ms  5.26%  regexp.(*Regexp).tryBacktrack
+discovery.heap.txt
+Showing nodes accounting for 42.02MB, 67.05% of 62.68MB total
+   15.07MB 24.04% 24.04%    15.07MB 24.04%  discovery.(*walker).flush
+    7.51MB 11.98% 36.02%     7.51MB 11.98%  slices.Grow[go.shape.[]uint8,go.shape.uint8] (inline)
+    5.50MB  8.78% 44.79%    25.12MB 40.07%  discovery.(*walker).walk
+    5.50MB  8.78% 53.57%     5.50MB  8.78%  os.(*File).Stat
+    4.50MB  7.18% 60.75%        5MB  7.98%  fmt.Sprintf
+    3.95MB  6.30% 67.05%     3.95MB  6.30%  bufio.(*Scanner).Scan
+discovery.live.txt
+Showing nodes accounting for 1538.06kB, 100% of 1538.06kB total
+    1026kB 66.71% 66.71%     1026kB 66.71%  runtime.mallocgc
+  512.05kB 33.29%   100%   512.05kB 33.29%  discovery.Scan.func1
+         0     0%   100%     1026kB 66.71%  runtime.allocm
+         0     0%   100%     1026kB 66.71%  runtime.mstart
+         0     0%   100%     1026kB 66.71%  runtime.mstart0
+         0     0%   100%     1026kB 66.71%  runtime.mstart1
+discovery.mutex.txt
+Showing nodes accounting for 4.19ms, 100% of 4.19ms total
+    3.33ms 79.49% 79.49%     3.33ms 79.49%  runtime.unlock (inline)
+    0.86ms 20.51%   100%     0.86ms 20.51%  runtime._LostContendedRuntimeLock
+         0     0%   100%     0.24ms  5.76%  bufio.(*Scanner).Scan
+         0     0%   100%     0.27ms  6.40%  discovery.(*job).process
+         0     0%   100%     0.24ms  5.75%  discovery.(*stream).Read
+         0     0%   100%     0.02ms  0.58%  discovery.(*walker).walk
+findings.block.txt
+Showing nodes accounting for 815.91ms, 100% of 816ms total
+  541.47ms 66.36% 66.36%   541.47ms 66.36%  runtime.chanrecv1
+  141.12ms 17.29% 83.65%   141.12ms 17.29%  runtime.chanrecv2
+  126.79ms 15.54% 99.19%   126.79ms 15.54%  runtime.selectgo
+    6.54ms   0.8%   100%     6.54ms   0.8%  sync.(*WaitGroup).Wait
+         0     0%   100%     6.63ms  0.81%  discovery.Scan.func1
+         0     0%   100%    15.64ms  1.92%  findings.(*Store).Run
+findings.cpu.txt
+Showing nodes accounting for 150ms, 46.88% of 320ms total
+      30ms  9.38%  9.38%       30ms  9.38%  crypto/internal/fips140/sha256.blockSHANI
+      30ms  9.38% 18.75%       30ms  9.38%  internal/runtime/syscall/linux.Syscall6
+      30ms  9.38% 28.12%       30ms  9.38%  runtime.memmove
+      20ms  6.25% 34.38%       60ms 18.75%  crypto/internal/fips140/sha256.(*Digest).Write
+      20ms  6.25% 40.62%       20ms  6.25%  runtime.pcvalue
+      20ms  6.25% 46.88%       20ms  6.25%  runtime.tgkill
+findings.heap.txt
+Showing nodes accounting for 216.25MB, 77.73% of 278.19MB total
+   85.17MB 30.62% 30.62%   208.18MB 74.83%  findings.(*collector).add
+      36MB 12.94% 43.56%       36MB 12.94%  crypto/internal/fips140/sha256.New (inline)
+      35MB 12.58% 56.14%    71.01MB 25.52%  crypto/internal/fips140/hmac.New[go.shape.interface { BlockSize int; Reset; Size int; Sum []uint8; Write  }]
+   21.57MB  7.75% 63.89%    21.57MB  7.75%  regexp/syntax.(*compiler).inst
+   21.50MB  7.73% 71.62%    92.51MB 33.25%  findings.derive
+      17MB  6.11% 77.73%       17MB  6.11%  encoding/hex.EncodeToString (inline)
+findings.live.txt
+Showing nodes accounting for 10292.49kB, 100% of 10292.49kB total
+ 5147.05kB 50.01% 50.01%  8754.48kB 85.06%  regexp.makeOnePass.func1
+ 3607.43kB 35.05% 85.06%  3607.43kB 35.05%  regexp.mergeRuneSets.func2 (inline)
+    1026kB  9.97% 95.03%     1026kB  9.97%  runtime.mallocgc
+  512.01kB  4.97%   100%   512.01kB  4.97%  iter.init
+         0     0%   100%  8754.48kB 85.06%  gitscan.init
+         0     0%   100%  8754.48kB 85.06%  regexp.Compile (inline)
+findings.mutex.txt
+Showing nodes accounting for 1806.36us, 99.52% of 1815.08us total
+ 1806.36us 99.52% 99.52%  1806.36us 99.52%  runtime.unlock (inline)
+         0     0% 99.52%   822.77us 45.33%  detectors.Selected
+         0     0% 99.52%   822.77us 45.33%  detectors.compile
+         0     0% 99.52%   841.95us 46.39%  findings.(*Store).Run
+         0     0% 99.52%   841.01us 46.33%  findings.TestConcurrentReads.func1
+         0     0% 99.52%   822.77us 45.33%  regexp.Compile (inline)
+gitscan.block.txt
+Showing nodes accounting for 6686.14ms, 99.88% of 6694.26ms total
+ 3850.70ms 57.52% 57.52%  3850.70ms 57.52%  runtime.chanrecv1
+ 1655.52ms 24.73% 82.25%  1655.52ms 24.73%  runtime.selectgo
+ 1179.92ms 17.63% 99.88%  1179.92ms 17.63%  runtime.chanrecv2
+         0     0% 99.88%   122.66ms  1.83%  gitscan.(*command).Start
+         0     0% 99.88%  1702.04ms 25.43%  gitscan.(*command).Start.func3
+         0     0% 99.88%    73.76ms  1.10%  gitscan.(*walk).flush
+gitscan.cpu.txt
+Showing nodes accounting for 320ms, 66.67% of 480ms total
+     160ms 33.33% 33.33%      160ms 33.33%  internal/runtime/syscall/linux.Syscall6
+      60ms 12.50% 45.83%       60ms 12.50%  runtime.rtsigprocmask
+      40ms  8.33% 54.17%       40ms  8.33%  runtime.futex
+      20ms  4.17% 58.33%       20ms  4.17%  bytes.IndexAny
+      20ms  4.17% 62.50%       20ms  4.17%  internal/bytealg.IndexByte
+      20ms  4.17% 66.67%       20ms  4.17%  runtime.exitsyscall
+gitscan.heap.txt
+Showing nodes accounting for 56.73MB, 58.37% of 97.17MB total
+   20.63MB 21.23% 21.23%    20.63MB 21.23%  io.copyBuffer
+   14.06MB 14.47% 35.70%    14.06MB 14.47%  regexp/syntax.(*compiler).inst
+    7.03MB  7.24% 42.94%     7.03MB  7.24%  regexp.mergeRuneSets.func2
+    6.50MB  6.69% 49.63%     6.50MB  6.69%  regexp/syntax.(*parser).newRegexp
+       5MB  5.15% 54.77%     8.50MB  8.75%  regexp/syntax.(*Regexp).Simplify
+    3.50MB  3.60% 58.37%     3.50MB  3.60%  regexp/syntax.simplify1 (inline)
+gitscan.live.txt
+Showing nodes accounting for 8249.27kB, 100% of 8249.27kB total
+ 3605.11kB 43.70% 43.70%  3605.11kB 43.70%  regexp.mergeRuneSets.func2 (inline)
+ 2057.01kB 24.94% 68.64%  5662.12kB 68.64%  regexp.makeOnePass.func1
+ 1538.25kB 18.65% 87.28%  1538.25kB 18.65%  runtime.mallocgc
+ 1048.90kB 12.72%   100%  1048.90kB 12.72%  regexp.onePassCopy
+         0     0%   100%   516.64kB  6.26%  detectors.init
+         0     0%   100%  6194.38kB 75.09%  gitscan.init
+gitscan.mutex.txt
+Showing nodes accounting for 2.70ms, 100% of 2.70ms total
+    2.61ms 96.62% 96.62%     2.61ms 96.62%  runtime.unlock (inline)
+    0.09ms  3.38%   100%     0.09ms  3.38%  runtime._LostContendedRuntimeLock
+         0     0%   100%     0.03ms  1.28%  gitscan.Scan.func2
+         0     0%   100%     0.02ms  0.72%  gitscan.repo.startBatch
+         0     0%   100%     0.03ms  1.28%  gitscan.repo.worker
+         0     0%   100%     0.02ms  0.72%  internal/poll.(*FD).Init
+policy.block.txt
+Showing nodes accounting for 152.36us, 100% of 152.36us total
+  152.36us   100%   100%   152.36us   100%  runtime.chanrecv1
+         0     0%   100%   152.36us   100%  main.main
+         0     0%   100%   152.36us   100%  runtime.main
+         0     0%   100%   115.72us 75.95%  runtime/pprof.StopCPUProfile
+         0     0%   100%   115.72us 75.95%  sync.(*Once).Do (inline)
+         0     0%   100%   115.72us 75.95%  sync.(*Once).doSlow
+policy.cpu.txt
+Showing nodes accounting for 0, 0% of 0 total
+policy.heap.txt
+Showing nodes accounting for 12505.92kB, 96.03% of 13022.56kB total
+ 5656.66kB 43.44% 43.44%  5656.66kB 43.44%  regexp.mergeRuneSets.func2 (inline)
+ 2573.52kB 19.76% 63.20%  8230.19kB 63.20%  regexp.makeOnePass.func1
+ 1538.25kB 11.81% 75.01%  1538.25kB 11.81%  runtime.mallocgc
+ 1184.27kB  9.09% 84.11%  1184.27kB  9.09%  runtime/pprof.StartCPUProfile
+  902.59kB  6.93% 91.04%  1553.21kB 11.93%  compress/flate.NewWriter
+  650.62kB  5.00% 96.03%   650.62kB  5.00%  compress/flate.(*compressor).init
+policy.live.txt
+Showing nodes accounting for 7712.87kB, 100% of 7712.87kB total
+ 3084.46kB 39.99% 39.99%  3084.46kB 39.99%  regexp.mergeRuneSets.func2 (inline)
+ 2573.52kB 33.37% 73.36%  5657.98kB 73.36%  regexp.makeOnePass.func1
+ 1538.25kB 19.94% 93.30%  1538.25kB 19.94%  runtime.mallocgc
+  516.64kB  6.70%   100%   516.64kB  6.70%  regexp.onePassCopy
+         0     0%   100%   516.64kB  6.70%  detectors.init
+         0     0%   100%  5657.98kB 73.36%  gitscan.init
+policy.mutex.txt
+Showing nodes accounting for 13.10us, 100% of 13.10us total
+   13.10us   100%   100%    13.10us   100%  runtime.unlock (partial-inline)
+         0     0%   100%    10.58us 80.71%  main.main
+         0     0%   100%     2.53us 19.29%  runtime.(*mheap).freeSpan (inline)
+         0     0%   100%     2.53us 19.29%  runtime.(*sweepLocked).sweep
+         0     0%   100%     2.53us 19.29%  runtime.(*sweepLocked).sweep.(*mheap).freeSpan.func2
+         0     0%   100%    10.58us 80.71%  runtime.ReadMemStats
+reporting.block.txt
+Showing nodes accounting for 2318.13ms, 100% of 2318.13ms total
+ 2318.13ms   100%   100%  2318.13ms   100%  runtime.chanrecv1
+         0     0%   100%   863.13ms 37.23%  reporting.BenchmarkRender
+         0     0%   100%   199.46ms  8.60%  reporting.TestRenderBudget
+         0     0%   100%  1255.54ms 54.16%  main.main
+         0     0%   100%  1255.54ms 54.16%  runtime.main
+         0     0%   100%  1728.22ms 74.55%  testing.(*B).Run
+reporting.cpu.txt
+Showing nodes accounting for 450ms, 31.69% of 1420ms total
+     120ms  8.45%  8.45%      120ms  8.45%  runtime.memclrNoHeapPointers
+     100ms  7.04% 15.49%      110ms  7.75%  internal/runtime/maps.(*Map).putSlotSmallFastStr
+      80ms  5.63% 21.13%       80ms  5.63%  aeshashbody
+      50ms  3.52% 24.65%       50ms  3.52%  reporting.valid.FieldsSeq.func1
+      50ms  3.52% 28.17%      170ms 11.97%  reflect.Value.call
+      50ms  3.52% 31.69%       50ms  3.52%  runtime.tryDeferToSpanScan
+reporting.heap.txt
+Showing nodes accounting for 478.31MB, 89.67% of 533.42MB total
+  279.23MB 52.35% 52.35%   279.23MB 52.35%  bytes.growSlice
+  105.85MB 19.84% 72.19%   114.36MB 21.44%  reporting.project
+   32.01MB  6.00% 78.19%    83.98MB 15.74%  reporting.TestLarge
+   31.23MB  5.85% 84.04%    31.23MB  5.85%  reporting.sample (inline)
+   19.50MB  3.66% 87.70%   105.29MB 19.74%  reporting.human
+   10.50MB  1.97% 89.67%    10.50MB  1.97%  reflect.unsafe_New
+reporting.live.txt
+Showing nodes accounting for 7.03MB, 100% of 7.03MB total
+    3.52MB 50.01% 50.01%     6.03MB 85.77%  regexp.makeOnePass.func1
+    2.52MB 35.76% 85.77%     2.52MB 35.76%  regexp.mergeRuneSets.func2 (inline)
+       1MB 14.23%   100%        1MB 14.23%  runtime.mallocgc
+         0     0%   100%     6.03MB 85.77%  gitscan.init
+         0     0%   100%     6.03MB 85.77%  regexp.Compile (inline)
+         0     0%   100%     6.03MB 85.77%  regexp.MustCompile
+reporting.mutex.txt
+Showing nodes accounting for 1032.14us, 100% of 1032.14us total
+ 1001.29us 97.01% 97.01%  1001.29us 97.01%  runtime.unlock (inline)
+   30.84us  2.99%   100%    30.84us  2.99%  runtime._LostContendedRuntimeLock
+         0     0%   100%    19.74us  1.91%  fmt.(*buffer).writeString (inline)
+         0     0%   100%    19.74us  1.91%  fmt.(*fmt).fmtS
+         0     0%   100%    19.74us  1.91%  fmt.(*fmt).padString
+         0     0%   100%    19.74us  1.91%  fmt.(*pp).doPrint
+scan.block.txt
+Showing nodes accounting for 1160.28ms, 100% of 1160.28ms total
+ 1160.28ms   100%   100%  1160.28ms   100%  runtime.chanrecv1
+         0     0%   100%   562.32ms 48.46%  scan_test.BenchmarkScan
+         0     0%   100%   597.88ms 51.53%  main.main
+         0     0%   100%   597.88ms 51.53%  runtime.main
+         0     0%   100%  1125.75ms 97.02%  testing.(*B).Run
+         0     0%   100%  1125.75ms 97.02%  testing.(*B).run1
+scan.cpu.txt
+Showing nodes accounting for 400ms, 44.94% of 890ms total
+     130ms 14.61% 14.61%      130ms 14.61%  runtime.memmove
+      80ms  8.99% 23.60%       80ms  8.99%  runtime.futex
+      60ms  6.74% 30.34%       60ms  6.74%  runtime.memclrNoHeapPointers
+      50ms  5.62% 35.96%       60ms  6.74%  runtime.typePointers.next
+      40ms  4.49% 40.45%       50ms  5.62%  regexp.(*Regexp).tryBacktrack
+      40ms  4.49% 44.94%       40ms  4.49%  runtime.madvise
+scan.heap.txt
+Showing nodes accounting for 1206.85MB, 98.52% of 1225MB total
+ 1122.87MB 91.66% 91.66%  1200.75MB 98.02%  scan.streamLines
+   33.51MB  2.74% 94.40%    33.51MB  2.74%  scan.collect.func1
+   17.94MB  1.46% 95.86%    17.94MB  1.46%  regexp.(*bitState).reset
+   15.52MB  1.27% 97.13%    15.52MB  1.27%  internal/bytealg.MakeNoZero
+       9MB  0.73% 97.87%    10.50MB  0.86%  fmt.Sprintf
+       8MB  0.65% 98.52%    18.50MB  1.51%  scan.fingerprint
+scan.live.txt
+Showing nodes accounting for 1547.66kB, 100% of 1547.66kB total
+  518.02kB 33.47% 33.47%   518.02kB 33.47%  regexp/syntax.(*compiler).inst (inline)
+  516.64kB 33.38% 66.85%   516.64kB 33.38%  regexp.onePassCopy
+     513kB 33.15%   100%      513kB 33.15%  runtime.mallocgc
+         0     0%   100%  1034.66kB 66.85%  detectors.init
+         0     0%   100%  1034.66kB 66.85%  regexp.Compile (inline)
+         0     0%   100%  1034.66kB 66.85%  regexp.MustCompile
+scan.mutex.txt
+Showing nodes accounting for 5908.63us, 100% of 5908.63us total
+ 5800.91us 98.18% 98.18%  5800.91us 98.18%  runtime.unlock
+  107.72us  1.82%   100%   107.72us  1.82%  runtime._LostContendedRuntimeLock
+         0     0%   100%   449.66us  7.61%  scan.Lines.Scan
+         0     0%   100%   449.66us  7.61%  scan.Lines.ScanSource (inline)
+         0     0%   100%   445.26us  7.54%  scan.Lines.ScanTo
+         0     0%   100%   449.66us  7.61%  scan.collect

@@ -1,13 +1,11 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/gitscan"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
@@ -19,6 +17,7 @@ func history(args []string, out, diag io.Writer, engine scan.Engine) int {
 	o := gitscan.Defaults()
 	f := flag.NewFlagSet("git", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
+	bgt := bindBudget(f)
 	f.BoolVar(&o.All, "all", false, "")
 	f.StringVar(&o.Branch, "branch", "", "")
 	f.StringVar(&o.Tag, "tag", "", "")
@@ -30,7 +29,7 @@ func history(args []string, out, diag io.Writer, engine scan.Engine) int {
 	f.Func("max-file-size", "", sizeFlag(&o.MaxFile))
 	f.Func("max-total-size", "", sizeFlag(&o.MaxTotal))
 	explain := f.Bool("explain", false, "")
-	e, ok := engine.(gitscan.Engine)
+	f.IntVar(&o.MaxObjects, "max-objects", o.MaxObjects, "")
 	err := f.Parse(args)
 	if err == flag.ErrHelp {
 		fmt.Fprintln(out, historyUsage)
@@ -44,7 +43,7 @@ func history(args []string, out, diag io.Writer, engine scan.Engine) int {
 			}
 		}
 	})
-	if err != nil || !ok || f.NArg() > 1 || !o.Valid() {
+	if err != nil || !bgt.valid() || f.NArg() > 1 || o.MaxObjects < 1 || !o.Valid() {
 		fmt.Fprintln(diag, historyUsage)
 		return 2
 	}
@@ -55,7 +54,11 @@ func history(args []string, out, diag io.Writer, engine scan.Engine) int {
 			return 2
 		}
 	}
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	e, ok := bgt.engine(engine).(gitscan.Engine)
+	if !ok {
+		return 2
+	}
+	ctx, cancel := bgt.start()
 	defer cancel()
 	report := gitscan.Scan(ctx, root, e, o)
 	if json.NewEncoder(out).Encode(report) != nil {

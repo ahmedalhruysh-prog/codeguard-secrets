@@ -17,16 +17,16 @@ import (
 
 type Options struct {
 	// تشتق جهة موثوقة معرّفاً دون الاحتفاظ بالمسار المستعار.
-	OnCommit                         func(string)        `json:"-"`
-	FileToken                        func([]byte) string `json:"-"`
-	All                              bool
-	Branch, Tag, Range, Since        string
-	Workers, MaxCommits, MaxFindings int
-	MaxFile, MaxTotal                int64
+	OnCommit                                     func(string)        `json:"-"`
+	FileToken                                    func([]byte) string `json:"-"`
+	All                                          bool
+	Branch, Tag, Range, Since                    string
+	Workers, MaxCommits, MaxFindings, MaxObjects int
+	MaxFile, MaxTotal                            int64
 }
 
 func Defaults() Options {
-	return Options{Workers: 4, MaxCommits: 1000, MaxFindings: 10000, MaxFile: 10_000_000, MaxTotal: 500_000_000}
+	return Options{MaxObjects: 100000, Workers: 4, MaxCommits: 1000, MaxFindings: 10000, MaxFile: 10_000_000, MaxTotal: 500_000_000}
 }
 
 var oid = regexp.MustCompile("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
@@ -69,7 +69,7 @@ func (o Options) Valid() bool {
 			return false
 		}
 	}
-	return n <= 1 && o.Workers >= 1 && o.Workers <= 8 && o.MaxCommits >= 1 && o.MaxCommits <= 100000 && o.MaxFindings >= 1 && o.MaxFindings <= 10000 && o.MaxFile > 0 && o.MaxFile <= 64<<20 && o.MaxTotal > 0 && o.MaxTotal <= 10<<30
+	return o.MaxObjects >= 0 && o.MaxObjects <= 100000 && n <= 1 && o.Workers >= 1 && o.Workers <= 8 && o.MaxCommits >= 1 && o.MaxCommits <= 100000 && o.MaxFindings >= 1 && o.MaxFindings <= 10000 && o.MaxFile > 0 && o.MaxFile <= 64<<20 && o.MaxTotal > 0 && o.MaxTotal <= 10<<30
 }
 
 var invalid = errors.New("تعذّر التحقق من بيانات Git المحلية")
@@ -101,6 +101,26 @@ func (r repo) command(args ...string) *command {
 
 // لا نخزن تشخيص Git لأنه قد يحتوي على أسماء وقيم حساسة.
 type diagnostic bool
+
+// يكفي مخزن صغير لتصريف التشخيص دون الاحتفاظ به أو عرضه.
+func (d *diagnostic) ReadFrom(src io.Reader) (int64, error) {
+	var buf [512]byte
+	defer clear(buf[:])
+	var total int64
+	for {
+		n, err := src.Read(buf[:])
+		total += int64(n)
+		if n > 0 {
+			*d = true
+		}
+		if err == io.EOF {
+			return total, nil
+		}
+		if err != nil {
+			return total, err
+		}
+	}
+}
 
 func (d *diagnostic) Write(p []byte) (int, error) { *d = true; return len(p), nil }
 

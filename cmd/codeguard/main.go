@@ -8,7 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/signal"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"unicode"
@@ -19,10 +19,23 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = reportingUsage + "\n" + "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help\n" + historyUsage + "\n" + baselineUsage
+const usage = "ميزانية Go الاختيارية قبل الأمر --memory-mib=N\nحدود الفحص الاختيارية --timeout DURATION --decode-bytes N\n" + reportingUsage + "\n" + "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help\n" + historyUsage + "\n" + baselineUsage
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
+	debug.SetTraceback("none")
+	disableCore()
+	args := os.Args[1:]
+	// هذا هدف مرن لعملية Go فقط. لا نرفع حداً أدنى فرضه المشغّل مسبقاً.
+	if len(args) > 0 && strings.HasPrefix(args[0], "--memory-mib=") {
+		mib, err := strconv.ParseUint(strings.TrimPrefix(args[0], "--memory-mib="), 10, 32)
+		if err != nil || mib < 16 {
+			fmt.Fprintln(os.Stderr, "ميزانية الذاكرة غير صالحة")
+			os.Exit(2)
+		}
+		debug.SetMemoryLimit(min(int64(mib)<<20, debug.SetMemoryLimit(-1)))
+		args = args[1:]
+	}
+	os.Exit(run(args, os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
 }
 
 func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) int {
@@ -61,6 +74,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 	o := discovery.Defaults()
 	flags := flag.NewFlagSet("scan", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	b := bindBudget(flags)
 	explain := flags.Bool("explain", false, "")
 	flags.BoolVar(&o.IncludePath, "include-path", false, "")
 	flags.BoolVar(&o.NoCodeguardIgnore, "no-codeguardignore", false, "")
@@ -73,10 +87,25 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 	flags.Func("max-total-size", "", sizeFlag(&o.MaxTotal))
 	flags.Func("include", "", func(p string) error { o.Include = append(o.Include, p); return nil })
 	flags.Func("exclude", "", func(p string) error { o.Exclude = append(o.Exclude, p); return nil })
-	if flags.Parse(args) != nil || flags.NArg() > 1 || !o.Valid() {
+	if flags.Parse(args) != nil || flags.NArg() > 1 || !o.Valid() || !b.valid() {
 		fmt.Fprintln(diag, usage)
 		return 2
 	}
+	ctx, stop := b.start()
+	defer stop()
+	engine = b.engine(engine)
+	var limit int64
+	flags.Visit(func(option *flag.Flag) {
+		switch option.Name {
+		case "max-file-size":
+			limit = o.MaxFile
+		case "max-total-size":
+			if limit == 0 || o.MaxTotal < limit {
+				limit = o.MaxTotal
+			}
+		}
+	})
+
 	var path string
 	var verify func() bool
 	if flags.NArg() == 1 && flags.Arg(0) != "-" {
@@ -100,19 +129,8 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			return 2
 		}
 		if info.IsDir() {
-			return scanDirectory(f, engine, o, *explain, out, diag)
+			return scanDirectory(ctx, f, engine, o, *explain, out, diag)
 		}
-		var limit int64
-		flags.Visit(func(option *flag.Flag) {
-			switch option.Name {
-			case "max-file-size":
-				limit = o.MaxFile
-			case "max-total-size":
-				if limit == 0 || o.MaxTotal < limit {
-					limit = o.MaxTotal
-				}
-			}
-		})
 		if limit > 0 && info.Size() > limit {
 			fmt.Fprintln(diag, "تجاوز الملف الحد المسموح")
 			return 2
@@ -124,7 +142,40 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		in = input
 		verify = func() bool { return input.N == 0 && discovery.Unchanged(f, info) }
 	}
-	report, err := engine.ScanSource(in, path)
+	if limit == 0 || verify != nil {
+		limit = -1
+	}
+	if f, ok := in.(*os.File); ok && f == os.Stdin {
+		pipe := f
+		var err error
+		if b.timeout > 0 {
+			pipe, err = interruptible(f)
+		}
+		if err != nil {
+			fmt.Fprintln(diag, "تعذر تهيئة التدفق")
+			return 2
+		}
+		if pipe != f {
+			defer pipe.Close()
+		}
+		in = pipe
+		unregister := context.AfterFunc(ctx, func() { _ = pipe.Close() })
+		defer unregister()
+	}
+	in = &guardedReader{ctx: ctx, src: in, left: limit}
+	var report scan.Report
+	var err error
+	if live, ok := engine.(interface {
+		ScanTo(io.Reader, string, func(scan.Finding) bool) error
+	}); ok {
+		report, err = scan.CollectLimit(in, path, live.ScanTo, o.MaxFindings)
+	} else {
+		report, err = engine.ScanSource(in, path)
+	}
+	if ctx.Err() != nil {
+		fmt.Fprintln(diag, "الفحص غير مكتمل بسبب الإلغاء أو انقضاء المهلة")
+		return 2
+	}
 	if err != nil || len(report.Findings) > o.MaxFindings || verify != nil && !verify() {
 		fmt.Fprintln(diag, "تعذّر الفحص بسبب خطأ في القراءة أو تجاوز حدود الفحص")
 		return 2
@@ -168,9 +219,8 @@ func sizeFlag(target *int64) func(string) error {
 	}
 }
 
-func scanDirectory(f *os.File, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+func scanDirectory(ctx context.Context, f *os.File, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
+
 	tree, err := discovery.Scan(ctx, f, engine, o)
 	if err != nil || json.NewEncoder(out).Encode(tree) != nil {
 		fmt.Fprintln(diag, "تعذّر إصدار تقرير المجلد")

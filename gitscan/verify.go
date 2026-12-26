@@ -66,6 +66,7 @@ func (w *walk) verify(id, kind string) error {
 		return invalid
 	}
 	if kind == "commit" {
+		w.currentRoot = root
 		return w.verify(root, "tree")
 	}
 	w.trees[id] = true

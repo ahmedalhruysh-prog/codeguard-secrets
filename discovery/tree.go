@@ -155,12 +155,13 @@ func (j *job) process(ctx context.Context, engine scan.Engine) {
 type walker struct {
 	Options
 	Report
-	ctx       context.Context
-	mount     string
-	remaining int64
-	entries   int
-	jobs      chan *job
-	batch     []*job
+	ctx              context.Context
+	mount            string
+	remaining        int64
+	entries          int
+	jobs             chan *job
+	batch            []*job
+	include, exclude []rule
 }
 
 func (w *walker) fail(reason string) { w.Errors[reason]++; w.Complete = false }
@@ -175,8 +176,8 @@ func (w *walker) skip(reason string) {
 }
 
 // يسحب المنسق النتائج بالترتيب حتى لا يحجز كل عامل ميزانية تقرير كامل.
-func (w *walker) flush() {
-	for _, j := range w.batch {
+func (w *walker) flush(n int) {
+	for _, j := range w.batch[:n] {
 		start := len(w.Findings)
 		overflow := false
 		for f := range j.results {
@@ -186,6 +187,13 @@ func (w *walker) flush() {
 					overflow = true
 				}
 				continue
+			}
+			// لا نحجز تقريراً كبيراً للملفات النظيفة. نحدّ من نسخ الشرائح عند كثافة النتائج.
+			if len(w.Findings) == 256 && w.MaxFindings > 256 {
+				w.Findings = slices.Grow(w.Findings, min(2048, w.MaxFindings)-256)
+			}
+			if len(w.Findings) == 2048 && w.MaxFindings > 2048 {
+				w.Findings = slices.Grow(w.Findings, w.MaxFindings-2048)
 			}
 			w.Findings = append(w.Findings, Finding{f, j.index})
 		}
@@ -209,8 +217,7 @@ func (w *walker) flush() {
 		w.Scanned++
 		w.Bytes += j.read
 	}
-	clear(w.batch)
-	w.batch = w.batch[:0]
+	w.batch = slices.Delete(w.batch, 0, n)
 }
 
 func (w *walker) load(dir *os.File, base, name string, rules []rule) []rule {
@@ -314,8 +321,7 @@ func (w *walker) walk(dir *os.File, base string, depth int, rules []rule) bool {
 		case isDir && depth >= w.MaxDepth:
 			reason = "depth"
 		}
-		for _, p := range w.Exclude {
-			r, _ := parseRule("", p)
+		for _, r := range w.exclude {
 			if r.matches(name, isDir) {
 				reason = "filtered"
 				break
@@ -338,8 +344,7 @@ func (w *walker) walk(dir *os.File, base string, depth int, rules []rule) bool {
 		}
 		if reason == "" && len(w.Include) > 0 {
 			reason = "filtered"
-			for _, p := range w.Include {
-				r, _ := parseRule("", p)
+			for _, r := range w.include {
 				if r.matches(name, false) {
 					reason = ""
 					break
@@ -368,8 +373,9 @@ func (w *walker) walk(dir *os.File, base string, depth int, rules []rule) bool {
 		w.batch = append(w.batch, j)
 
 		w.jobs <- j
-		if len(w.batch) == w.Workers {
-			w.flush()
+		// نصف النافذة قيد التنفيذ ونصفها في الانتظار. نحرر أقدم مهمة فقط.
+		if len(w.batch) == 2*w.Workers {
+			w.flush(1)
 		}
 	}
 	return true
@@ -389,8 +395,16 @@ func Scan(ctx context.Context, root *os.File, engine scan.Engine, o Options) (Re
 	if err != nil {
 		return Report{}, errors.New("تعذّر التحقق من التركيب")
 	}
-	w := walker{Options: o, ctx: ctx, mount: id, remaining: o.MaxTotal, jobs: make(chan *job),
+	w := walker{Options: o, ctx: ctx, mount: id, remaining: o.MaxTotal, jobs: make(chan *job, o.Workers), batch: make([]*job, 0, 2*o.Workers),
 		Report: Report{Version: "3", Complete: true, Findings: []Finding{}, Reasons: map[string]int{}, Errors: map[string]int{}}}
+	for _, p := range o.Include {
+		r, _ := parseRule("", p)
+		w.include = append(w.include, r)
+	}
+	for _, p := range o.Exclude {
+		r, _ := parseRule("", p)
+		w.exclude = append(w.exclude, r)
+	}
 	var pool sync.WaitGroup
 	for range o.Workers {
 		pool.Go(func() {
@@ -402,7 +416,7 @@ func Scan(ctx context.Context, root *os.File, engine scan.Engine, o Options) (Re
 	}
 	w.walk(root, "", 0, nil)
 	close(w.jobs)
-	w.flush()
+	w.flush(len(w.batch))
 	pool.Wait()
 	if ctx.Err() != nil {
 		w.fail("cancelled")

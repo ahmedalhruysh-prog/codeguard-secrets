@@ -63,6 +63,10 @@ func (r rule) matches(name string, isDir bool) bool {
 	}
 	if !r.anchored {
 		name = path.Base(name)
+		if r.pattern != "**" {
+			matched, _ := path.Match(r.pattern, name)
+			return matched
+		}
 	}
 	return glob(r.pattern, name)
 }
