@@ -1,7 +1,7 @@
 goos: linux
 goarch: amd64
 pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
-cpu: AMD EPYC 9V74 80-Core Processor                
+cpu: AMD EPYC 9V74 80-Core Processor
 BenchmarkAdvanced/Encoded-4         	   60590	     21453 ns/op	   2.98 MB/s	    2062 B/op	      19 allocs/op
 BenchmarkAdvanced/Encoded-4         	   59344	     19505 ns/op	   3.28 MB/s	    2060 B/op	      19 allocs/op
 BenchmarkAdvanced/Encoded-4         	   54303	     21741 ns/op	   2.94 MB/s	    2064 B/op	      19 allocs/op
