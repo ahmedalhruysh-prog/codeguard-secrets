@@ -1,0 +1,10 @@
+limits {}
+rule TP FP TN FN Precision Recall F1 FPR
+any 208 16 176 0 92.86 100.00 96.30 8.33
+anthropic-key 16 0 352 0 100.00 100.00 100.00 0.00
+credential-assignment 64 0 304 0 100.00 100.00 100.00 0.00
+docker-token 16 0 352 0 100.00 100.00 100.00 0.00
+github-token 64 16 320 0 80.00 100.00 88.89 4.76
+gitlab-token 16 0 352 0 100.00 100.00 100.00 0.00
+twilio-token 16 0 352 0 100.00 100.00 100.00 0.00
+vault-token 16 0 352 0 100.00 100.00 100.00 0.00

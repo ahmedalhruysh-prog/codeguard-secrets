@@ -132,6 +132,7 @@ func collect(r io.Reader, path string, stream func(io.Reader, string, func(Findi
 	return result, nil
 }
 
+var errLong = errors.New("تجاوز طول السطر الحد المسموح")
 var ErrLimit = errors.New("تجاوز عدد النتائج الحد المسموح")
 
 // يمرر النتائج مؤقتاً إلى المستدعي، الذي يتحقق من نجاح الملف قبل اعتمادها.
@@ -170,11 +171,7 @@ func streamLines(r io.Reader, path string, emit func(Finding) bool, rules Lines,
 		initial = int(min(int64(initial), max(int64(256), sized.RemainingBytes())))
 	}
 	s.Buffer(make([]byte, initial), MaxLine+2)
-	for n := 1; s.Scan(); n++ {
-		line := s.Bytes()
-		if len(line) > MaxLine {
-			return errors.New("تجاوز طول السطر الحد المسموح")
-		}
+	process := func(line []byte, n int) error {
 		if analyze != nil {
 			var ordinals map[string]int
 			matches := analyze(line)
@@ -206,6 +203,28 @@ func streamLines(r io.Reader, path string, emit func(Finding) bool, rules Lines,
 				if !emit(Finding{Rule: rule.ID(), Line: n, Path: source, Severity: rule.Severity(), Confidence: rule.Confidence(), Fingerprint: fingerprint(path, rule.ID(), n)}) {
 					return ErrLimit
 				}
+			}
+		}
+		return nil
+	}
+	if analyze != nil {
+		extra, e := streamContext(func() ([]byte, bool) {
+			if !s.Scan() {
+				return nil, false
+			}
+			return s.Bytes(), true
+		}, process)
+		if e != nil {
+			return e
+		}
+		limited |= extra
+	} else {
+		for n := 1; s.Scan(); n++ {
+			if len(s.Bytes()) > MaxLine {
+				return errLong
+			}
+			if e := process(s.Bytes(), n); e != nil {
+				return e
 			}
 		}
 	}

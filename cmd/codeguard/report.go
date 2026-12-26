@@ -26,6 +26,14 @@ type onceFlag struct {
 	used bool
 }
 
+// تستدعي مكتبة flag الدالة String على الغلاف الصفري عند تنسيق الاستخدام حتى لو كان المخرج مهملاً.
+func (v *onceFlag) String() string {
+	if v == nil || v.Value == nil {
+		return ""
+	}
+	return v.Value.String()
+}
+
 func (v *onceFlag) Set(s string) error {
 	if v.used {
 		return config.Invalid

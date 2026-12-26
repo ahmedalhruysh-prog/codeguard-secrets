@@ -1,0 +1,15 @@
+Duration: 4.63s, Total samples = 4710ms (101.67%)
+Showing nodes accounting for 3380ms, 71.76% of 4710ms total
+Dropped 80 nodes (cum <= 23.55ms)
+Showing top 10 nodes out of 97
+      flat  flat%   sum%        cum   cum%
+     860ms 18.26% 18.26%      890ms 18.90%  github.com/ahmedalhruysh-prog/codeguard-secrets/detectors.tokensOf
+     530ms 11.25% 29.51%     1300ms 27.60%  bytes.IndexAny
+     450ms  9.55% 39.07%      450ms  9.55%  bytes.(*asciiSet).contains (inline)
+     380ms  8.07% 47.13%      820ms 17.41%  regexp.(*Regexp).tryBacktrack
+     340ms  7.22% 54.35%      340ms  7.22%  bytes.makeASCIISet (inline)
+     260ms  5.52% 59.87%     4060ms 86.20%  github.com/ahmedalhruysh-prog/codeguard-secrets/detectors.compile.func1
+     180ms  3.82% 63.69%      180ms  3.82%  indexbytebody
+     150ms  3.18% 66.88%     3290ms 69.85%  github.com/ahmedalhruysh-prog/codeguard-secrets/detectors.(*analysis).layer
+     130ms  2.76% 69.64%      150ms  3.18%  regexp.(*bitState).shouldVisit (inline)
+     100ms  2.12% 71.76%      140ms  2.97%  regexp/syntax.(*Inst).MatchRunePos

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
@@ -29,7 +30,10 @@ func explainArabic(w io.Writer, report scan.Report) error {
 		case "credential-assignment":
 			message = "بيانات اعتماد محتملة مكتوبة مباشرة. قد تتيح وصولاً غير مصرّح به. إذا تأكدت من صحتها، فألغها واستبدلها واحفظ البديل في مدير أسرار."
 		default:
-			message = "بيانات اعتماد محتملة لخدمة خارجية. راجع الصلاحيات وألغِ القيمة المكشوفة واحفظ البديل في مدير أسرار."
+			message = "تطابق نمط اعتماد لخدمة خارجية. راجع الصلاحيات وألغِ القيمة المكشوفة واحفظ البديل في مدير أسرار."
+			if detectors.Contextual(finding.Rule) {
+				message = "اسم إعداد اعتماد خاص بالمزوّد وقيمة حرفية محتملة. تحقّق محلياً من الصلاحيات ودوّر السر عند تأكيده."
+			}
 		}
 		if _, err := fmt.Fprintf(w, "السطر %d — %s\n", finding.Line, message); err != nil {
 			return err
