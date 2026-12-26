@@ -61,7 +61,61 @@ jobs:
       - run: go test -count=1 -v ./gitscan
       - run: go test -count=1 -v ./findings
       - run: go test -count=1 ./policy ./reporting ./config
-      - run: go test -count=1 -run "TestHistory|TestBaseline|TestReports" ./cmd/codeguard
+      - run: go test -count=1 ./detectors ./scan
+      - name: بناء برنامج اختبارات الواجهة والتحقق منه
+        shell: pwsh
+        run: |
+          go vet ./cmd/codeguard
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          go test -c -o "$env:RUNNER_TEMP/codeguard.test.exe" ./cmd/codeguard
+      - name: تشخيص تشغيل الواجهة على ويندوز
+        shell: pwsh
+        run: |
+          $failed = $false
+          $exe = Join-Path $env:RUNNER_TEMP 'codeguard.test.exe'
+          $cases = @('TestHistoryArguments','TestBaselineCLI','TestOnceFlagUsage','TestReports','TestReportsPolicyBoundaries')
+          foreach ($case in @('group') + $cases) {
+            $seen = 0
+            $count = 10
+            if ($case -eq 'TestReportsPolicyBoundaries') { $count = 50 }
+            $pattern = '^' + $case + '$'
+            $expected = $count
+            if ($case -eq 'group') {
+              $count = 1
+              $pattern = 'TestHistory|TestBaseline|TestOnceFlagUsage|TestReports'
+              $expected = $cases.Count
+            }
+            try {
+              $category = 'unknown'
+              $frames = 0
+              $arguments = @('-test.v', '-test.timeout=10m', "-test.count=$count", "-test.run=$pattern")
+              & $exe @arguments 2>&1 | ForEach-Object {
+                if ($_ -match 'flag provided|invalid value|Usage of|unknown flag') { $category = 'flags' }
+                elseif ($_ -match 'panic:|fatal error:') { $category = 'runtime' }
+                elseif ($_ -match 'exception 0x([0-9a-f]+)') { $category = "os-$($Matches[1])" }
+                if ($_ -match 'nil pointer|index out of range|slice bounds|concurrent map|stack overflow|out of memory|bad pointer|unexpected fault|invalid pointer|access violation|negative WaitGroup|send on closed|invalid memory|interface conversion|unlock of unlocked|runtime: failed|thread exhaustion|invalid argument|throw|unreachable|test timed out') {
+                  Write-Host "::error::$case type=$($Matches[0])"
+                }
+                if ($category -eq 'runtime' -and $frames -lt 16 -and $_ -match '[/\\]([a-zA-Z0-9_]+\.go:\d+)') {
+                  Write-Host "::error::$case frame=$($Matches[1])"
+                  $frames++
+                }
+                if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|OnceFlagUsage|Reports|ReportsPolicyBoundaries)$') { $seen++ }
+                if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
+                elseif ($_ -match '^--- FAIL: (Test[A-Za-z]+)') { Write-Host "::error::$case $($Matches[1])" }
+              }
+              $code = $LASTEXITCODE
+              if ($code -ne 0 -or $seen -ne $expected) {
+                Write-Host "::error::$case exit=$code category=$category started=$seen expected=$expected"
+                $failed = $true
+              }
+            } catch {
+              $cause = $_.Exception.GetBaseException()
+              Write-Host "::error::$case launch=$($cause.GetType().Name) win32=$($cause.NativeErrorCode) exists=$(Test-Path $exe)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
   merge-regression:
     strategy:
       fail-fast: false

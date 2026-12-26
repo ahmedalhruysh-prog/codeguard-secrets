@@ -1,8 +1,11 @@
 package detectors
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/hex"
+	"regexp"
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
@@ -72,4 +75,52 @@ func (a *analysis) decode(src []byte, depth int) (bool, bool) {
 		}
 	}
 	return a.inspect(buf[:n], depth+1), true
+}
+
+// تُحسب سلسلة الهروب المتجاورة طبقة واحدة ضمن نفس ميزانية Base64 وHex.
+// لا نفسّر علامة الجمع كمسافة ولا ننفذ تعليمات اللغة.
+var escapes = regexp.MustCompile(`%[0-9a-fA-F]{2}|\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|["/\\nrt])`)
+
+func (a *analysis) unescape(src []byte, depth int) []byte {
+	if bytes.IndexAny(src, "%\\") < 0 || !escapes.Match(src) {
+		return nil
+	}
+	if depth >= maxDepth || len(src) > maxEncoded || len(src) > a.budget || a.attempts <= 0 {
+		a.limits |= scan.DecodeLimit
+		return nil
+	}
+	a.attempts--
+	a.budget -= len(src)
+	out := make([]byte, 0, len(src))
+	for len(src) > 0 {
+		pos := escapes.FindIndex(src)
+		if pos == nil {
+			out = append(out, src...)
+			break
+		}
+		out = append(out, src[:pos[0]]...)
+		part := src[pos[0]:pos[1]]
+		src = src[pos[1]:]
+		switch {
+		case part[0] == '%' || part[1] == 'x':
+			v, _ := strconv.ParseUint(string(part[len(part)-2:]), 16, 8)
+			out = append(out, byte(v))
+		case part[1] == 'u':
+			v, _ := strconv.ParseUint(string(part[2:]), 16, 16)
+			if !utf8.ValidRune(rune(v)) {
+				clear(out)
+				return nil
+			}
+			out = utf8.AppendRune(out, rune(v))
+		case part[1] == 'n' || part[1] == 'r' || part[1] == 't':
+			out = append(out, ' ')
+		default:
+			out = append(out, part[1])
+		}
+	}
+	if !utf8.Valid(out) {
+		clear(out)
+		return nil
+	}
+	return out
 }
