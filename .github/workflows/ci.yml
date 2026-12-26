@@ -73,7 +73,7 @@ jobs:
         run: |
           $failed = $false
           $exe = Join-Path $env:RUNNER_TEMP 'codeguard.test.exe'
-          $cases = @('TestHistoryArguments','TestBaselineCLI','TestReports','TestReportsPolicyBoundaries')
+          $cases = @('TestHistoryArguments','TestBaselineCLI','TestOnceFlagUsage','TestReports','TestReportsPolicyBoundaries')
           foreach ($case in @('group') + $cases) {
             $seen = 0
             $count = 10
@@ -82,7 +82,7 @@ jobs:
             $expected = $count
             if ($case -eq 'group') {
               $count = 1
-              $pattern = 'TestHistory|TestBaseline|TestReports'
+              $pattern = 'TestHistory|TestBaseline|TestOnceFlagUsage|TestReports'
               $expected = $cases.Count
             }
             try {
@@ -100,7 +100,7 @@ jobs:
                   Write-Host "::error::$case frame=$($Matches[1])"
                   $frames++
                 }
-                if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|Reports|ReportsPolicyBoundaries)$') { $seen++ }
+                if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|OnceFlagUsage|Reports|ReportsPolicyBoundaries)$') { $seen++ }
                 if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
                 elseif ($_ -match '^--- FAIL: (Test[A-Za-z]+)') { Write-Host "::error::$case $($Matches[1])" }
               }
