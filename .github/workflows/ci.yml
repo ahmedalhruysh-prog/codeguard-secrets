@@ -62,18 +62,44 @@ jobs:
       - run: go test -count=1 -v ./findings
       - run: go test -count=1 ./policy ./reporting ./config
       - run: go test -count=1 ./detectors ./scan
-      - run: go test -count=1 -run "TestHistory|TestBaseline|TestReports" ./cmd/codeguard
-      - name: تشخيص اختبارات الواجهة على ويندوز
-        if: success() || failure()
+      - name: بناء برنامج اختبارات الواجهة والتحقق منه
+        shell: pwsh
+        run: |
+          go vet ./cmd/codeguard
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          go test -c -o "$env:RUNNER_TEMP/codeguard.test.exe" ./cmd/codeguard
+      - name: تشخيص تشغيل الواجهة على ويندوز
         shell: pwsh
         run: |
           $failed = $false
-          foreach ($case in 'TestHistoryArguments','TestBaselineCLI','TestReports','TestReportsPolicyBoundaries') {
-            go test -count=10 -v -run "^$case$" ./cmd/codeguard | ForEach-Object {
-              if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
-              elseif ($_ -match '^(--- |ok|FAIL)') { Write-Host $_ }
+          $exe = Join-Path $env:RUNNER_TEMP 'codeguard.test.exe'
+          $cases = @('TestHistoryArguments','TestBaselineCLI','TestReports','TestReportsPolicyBoundaries')
+          foreach ($case in @('group') + $cases) {
+            $seen = 0
+            $count = 10
+            $pattern = '^' + $case + '$'
+            $expected = $count
+            if ($case -eq 'group') {
+              $count = 1
+              $pattern = 'TestHistory|TestBaseline|TestReports'
+              $expected = $cases.Count
             }
-            if ($LASTEXITCODE -ne 0) { $failed = $true }
+            try {
+              & $exe -test.v -test.timeout=10m "-test.count=$count" "-test.run=$pattern" 2>&1 | ForEach-Object {
+                if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|Reports|ReportsPolicyBoundaries)$') { $seen++ }
+                if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
+                elseif ($_ -match '^--- FAIL: (Test[A-Za-z]+)') { Write-Host "::error::$case $($Matches[1])" }
+              }
+              $code = $LASTEXITCODE
+              if ($code -ne 0 -or $seen -ne $expected) {
+                Write-Host "::error::$case exit=$code started=$seen expected=$expected"
+                $failed = $true
+              }
+            } catch {
+              $cause = $_.Exception.GetBaseException()
+              Write-Host "::error::$case launch=$($cause.GetType().Name) win32=$($cause.NativeErrorCode) exists=$(Test-Path $exe)"
+              $failed = $true
+            }
           }
           if ($failed) { exit 1 }
   merge-regression:
