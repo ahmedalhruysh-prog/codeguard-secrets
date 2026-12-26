@@ -85,14 +85,19 @@ jobs:
               $expected = $cases.Count
             }
             try {
-              & $exe -test.v -test.timeout=10m "-test.count=$count" "-test.run=$pattern" 2>&1 | ForEach-Object {
+              $category = 'unknown'
+              $arguments = @('-test.v', '-test.timeout=10m', "-test.count=$count", "-test.run=$pattern")
+              & $exe @arguments 2>&1 | ForEach-Object {
+                if ($_ -match 'flag provided|invalid value|Usage of|unknown flag') { $category = 'flags' }
+                elseif ($_ -match 'panic:|fatal error:') { $category = 'runtime' }
+                elseif ($_ -match 'exception 0x([0-9a-f]+)') { $category = "os-$($Matches[1])" }
                 if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|Reports|ReportsPolicyBoundaries)$') { $seen++ }
                 if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
                 elseif ($_ -match '^--- FAIL: (Test[A-Za-z]+)') { Write-Host "::error::$case $($Matches[1])" }
               }
               $code = $LASTEXITCODE
               if ($code -ne 0 -or $seen -ne $expected) {
-                Write-Host "::error::$case exit=$code started=$seen expected=$expected"
+                Write-Host "::error::$case exit=$code category=$category started=$seen expected=$expected"
                 $failed = $true
               }
             } catch {
