@@ -1,0 +1,18 @@
+goos: linux
+goarch: amd64
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+cpu: AMD EPYC 9V74 80-Core Processor                
+BenchmarkAdvanced/Encoded-4         	   60590	     21453 ns/op	   2.98 MB/s	    2062 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4         	   59344	     19505 ns/op	   3.28 MB/s	    2060 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4         	   54303	     21741 ns/op	   2.94 MB/s	    2064 B/op	      19 allocs/op
+BenchmarkAdvanced/Clean-4           	 9215007	       134.3 ns/op	 290.47 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4           	10254525	       126.3 ns/op	 308.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4           	 9152155	       148.1 ns/op	 263.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4        	   58224	     17477 ns/op	   2.75 MB/s	    1924 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4        	   82468	     17758 ns/op	   2.70 MB/s	    1909 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4        	   79968	     16762 ns/op	   2.86 MB/s	    1922 B/op	      15 allocs/op
+BenchmarkAdvanced/Mixed-4           	      63	  21318450 ns/op	  63.84 MB/s	 2611561 B/op	   22574 allocs/op
+BenchmarkAdvanced/Mixed-4           	      68	  21709099 ns/op	  62.69 MB/s	 2613466 B/op	   22574 allocs/op
+BenchmarkAdvanced/Mixed-4           	      67	  24545555 ns/op	  55.44 MB/s	 2629242 B/op	   22577 allocs/op
+PASS
+ok  	github.com/ahmedalhruysh-prog/codeguard-secrets/detectors	15.899s
