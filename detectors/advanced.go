@@ -32,25 +32,43 @@ var identifier = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 func New(extra ...Rule) (scan.Analyzer, error) {
 	var key [32]byte
 	rand.Read(key[:])
-	return compile(key, false, extra...)
+	return compile(key, false, nil, extra...)
 }
 
 // Managed يتلقى مفتاحاً مشتقاً مخصصاً للمقارنة فقط، ولا يصدّر القيم.
 func Managed(key [32]byte) scan.Analyzer {
-	a, err := compile(key, true)
+	return Selected(key, nil)
+}
+
+func RuleIDs() []string {
+	ids := []string{"firebase-key", "high-entropy", assignmentRule().ID}
+	for _, rule := range builtins() {
+		ids = append(ids, rule.ID)
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+// نطبّق اختيار القواعد قبل المفاضلة كي لا تحجب قاعدة معطّلة دليلاً آخر.
+func Selected(key [32]byte, disabled []string) scan.Analyzer {
+	a, err := compile(key, true, slices.Clone(disabled))
 	if err != nil {
 		panic("خطأ في قواعد الكشف")
 	}
 	return a
 }
 
-func compile(key [32]byte, managed bool, extra ...Rule) (scan.Analyzer, error) {
+func compile(key [32]byte, managed bool, disabled []string, extra ...Rule) (scan.Analyzer, error) {
 	var rules []compiled
 	seen := map[string]bool{"high-entropy": true}
 	for _, r := range append(append(slices.Clone(extra), builtins()...), assignmentRule()) {
 		if seen[r.ID] || !identifier.MatchString(r.ID) || r.Score < 1 || r.Score > 100 ||
 			(r.Severity != "low" && r.Severity != "medium" && r.Severity != "high") || len(r.Pattern) > 4096 {
 			return nil, errors.New("خصائص قاعدة غير صالحة أو معرّف مكرر")
+		}
+		// نرشّح القواعد مرة واحدة. يبقى نمط Google المشترك لتصنيف Firebase.
+		if slices.Contains(disabled, r.ID) && r.ID != "google-api-key" && r.ID != assignmentRule().ID {
+			continue
 		}
 		re, err := regexp.Compile(r.Pattern)
 		if err != nil || re.MatchString("") || re.NumSubexp() > 1 {
@@ -60,11 +78,12 @@ func compile(key [32]byte, managed bool, extra ...Rule) (scan.Analyzer, error) {
 		r.Hint = strings.ToLower(r.Hint)
 		rules = append(rules, compiled{r, re})
 	}
+	omit := omissions{assignment: slices.Contains(disabled, assignmentRule().ID), entropy: slices.Contains(disabled, "high-entropy"), google: slices.Contains(disabled, "google-api-key"), firebase: slices.Contains(disabled, "firebase-key")}
 	return func(line []byte) []scan.Match {
 		if len(line) < 8 && len(extra) == 0 {
 			return nil
 		}
-		a := analysis{managed: managed, key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
+		a := analysis{omit: omit, managed: managed, key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
 		a.inspect(line, 0)
 		if a.limits != 0 {
 			a.matches = append(a.matches, scan.Match{Limits: a.limits})
@@ -101,7 +120,9 @@ type slot struct {
 	tag           [32]byte
 	frame, offset int
 }
+type omissions struct{ assignment, entropy, google, firebase bool }
 type analysis struct {
+	omit             omissions
 	managed          bool
 	frames           int
 	key              *[32]byte
@@ -334,12 +355,18 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			if score < 35 {
 				continue
 			}
-			accepted = true
 			if rule.ID == "google-api-key" && bytes.Contains(bytes.ToLower(localLeft(left)), []byte("firebase")) {
+				if a.omit.firebase {
+					continue
+				}
 				a.add("firebase-key", "medium", score, value, index < a.custom, frame, s)
 			} else {
+				if a.omit.google && rule.ID == "google-api-key" {
+					continue
+				}
 				a.add(rule.ID, rule.Severity, score, value, index < a.custom, frame, s)
 			}
+			accepted = true
 			if score >= 55 && index >= a.custom {
 				covered = append(covered, span{s, e})
 			}
@@ -359,7 +386,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 		}
 	}
 	generic := a.rules[len(a.rules)-1]
-	if bytes.IndexAny(line, ":=") >= 0 {
+	if !a.omit.assignment && bytes.IndexAny(line, ":=") >= 0 {
 		for _, idx := range a.limitedMatches(generic.re, line) {
 			s, e := idx[2], idx[3]
 			if overlaps(covered, s, e) {
@@ -389,6 +416,9 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			}
 			a.add(generic.ID, generic.Severity, max(35, score), line[s:e], false, frame, s)
 		}
+	}
+	if a.omit.entropy {
+		return accepted
 	}
 	for _, idx := range tokens {
 		s, e := idx.start, idx.end

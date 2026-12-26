@@ -1,0 +1,580 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "report-1"
+        },
+        "engine": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "const": "config-1"
+            },
+            "mode": {
+              "enum": [
+                "worktree",
+                "git",
+                "both"
+              ]
+            },
+            "workers": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "maxFiles": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "maxCommits": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "maxFindings": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "maxFileBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 67108864
+            },
+            "maxTotalBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10737418240
+            },
+            "disabledRules": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 22,
+              "items": {
+                "enum": [
+                  "aws-access-key",
+                  "aws-secret-key",
+                  "azure-client-secret",
+                  "azure-sas",
+                  "azure-storage",
+                  "bearer-token",
+                  "credential-assignment",
+                  "database-dsn",
+                  "database-uri",
+                  "firebase-key",
+                  "firebase-messaging",
+                  "github-token",
+                  "gitlab-token",
+                  "google-api-key",
+                  "google-oauth",
+                  "high-entropy",
+                  "jwt",
+                  "openai-key",
+                  "private-key",
+                  "slack-token",
+                  "slack-webhook",
+                  "ssh-private-key",
+                  "stripe-key"
+                ]
+              }
+            },
+            "format": {
+              "enum": [
+                "json",
+                "sarif",
+                "csv",
+                "html",
+                "text"
+              ]
+            },
+            "summaryOnly": {
+              "type": "boolean"
+            },
+            "compare": {
+              "type": "boolean"
+            },
+            "allowlist": {
+              "type": "boolean"
+            },
+            "profile": {
+              "enum": [
+                "strict",
+                "balanced",
+                "permissive",
+                "custom"
+              ]
+            },
+            "minSeverity": {
+              "enum": [
+                "",
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "minConfidence": {
+              "enum": [
+                "",
+                "high",
+                "medium",
+                "low"
+              ]
+            },
+            "maxNew": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "mode",
+            "workers",
+            "maxFiles",
+            "maxCommits",
+            "maxFindings",
+            "maxFileBytes",
+            "maxTotalBytes",
+            "disabledRules",
+            "format",
+            "summaryOnly",
+            "compare",
+            "allowlist",
+            "profile",
+            "minSeverity",
+            "minConfidence",
+            "maxNew"
+          ],
+          "if": {
+            "required": [
+              "profile"
+            ],
+            "properties": {
+              "profile": {
+                "const": "custom"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "minSeverity",
+              "minConfidence"
+            ],
+            "properties": {
+              "minSeverity": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "minConfidence": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "minSeverity": {
+                "const": ""
+              },
+              "minConfidence": {
+                "const": ""
+              },
+              "maxNew": {
+                "const": 0
+              }
+            }
+          }
+        },
+        "effective": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "enum": [
+                "strict",
+                "balanced",
+                "permissive",
+                "custom"
+              ]
+            },
+            "minSeverity": {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "minConfidence": {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "maxNew": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "minSeverity",
+            "minConfidence",
+            "maxNew"
+          ]
+        },
+        "decision": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "violations": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "reason",
+            "violations"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "absenceEvaluated": {
+          "type": "boolean"
+        },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commits": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "objects": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "files",
+            "commits",
+            "objects",
+            "bytes",
+            "excluded"
+          ]
+        },
+        "errors": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z.]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "unique": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occurrences": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "raw": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "known": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "suppressed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unobserved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "presence": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "unknown",
+              "current",
+              "historical"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "severity": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "confidence": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "rules": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "aws-access-key",
+              "aws-secret-key",
+              "azure-client-secret",
+              "azure-sas",
+              "azure-storage",
+              "bearer-token",
+              "credential-assignment",
+              "database-dsn",
+              "database-uri",
+              "firebase-key",
+              "firebase-messaging",
+              "github-token",
+              "gitlab-token",
+              "google-api-key",
+              "google-oauth",
+              "high-entropy",
+              "jwt",
+              "openai-key",
+              "private-key",
+              "slack-token",
+              "slack-webhook",
+              "ssh-private-key",
+              "stripe-key"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "engine",
+        "revision",
+        "durationMs",
+        "options",
+        "effective",
+        "decision",
+        "complete",
+        "absenceEvaluated",
+        "stats",
+        "errors",
+        "unique",
+        "occurrences",
+        "raw",
+        "new",
+        "known",
+        "active",
+        "suppressed",
+        "unobserved",
+        "presence",
+        "severity",
+        "confidence",
+        "rules"
+      ]
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "file": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "source": {
+            "enum": [
+              "worktree",
+              "head",
+              "history"
+            ]
+          },
+          "status": {
+            "enum": [
+              "new",
+              "known",
+              "observed",
+              "unidentified"
+            ]
+          },
+          "location": {
+            "enum": [
+              "previous",
+              "new",
+              "unknown"
+            ]
+          },
+          "presence": {
+            "enum": [
+              "unknown",
+              "current",
+              "historical"
+            ]
+          },
+          "rule": {
+            "enum": [
+              "aws-access-key",
+              "aws-secret-key",
+              "azure-client-secret",
+              "azure-sas",
+              "azure-storage",
+              "bearer-token",
+              "credential-assignment",
+              "database-dsn",
+              "database-uri",
+              "firebase-key",
+              "firebase-messaging",
+              "github-token",
+              "gitlab-token",
+              "google-api-key",
+              "google-oauth",
+              "high-entropy",
+              "jwt",
+              "openai-key",
+              "private-key",
+              "slack-token",
+              "slack-webhook",
+              "ssh-private-key",
+              "stripe-key"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "exception": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 512
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "group",
+          "file",
+          "line",
+          "source",
+          "status",
+          "location",
+          "presence",
+          "rule",
+          "severity",
+          "confidence",
+          "exception"
+        ]
+      },
+      "maxItems": 10000
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "rows"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "تقرير الفحص وقرار القبول"
+}

@@ -15,27 +15,39 @@ import (
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/discovery"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/reporting"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
-const usage = "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help\n" + historyUsage + "\n" + baselineUsage
+const usage = reportingUsage + "\n" + "طريقة الاستخدام: codeguard scan [--explain] [--include-path] [--workers N] [--max-file-size SIZE] [--max-files N] [--max-depth N] [--max-total-size SIZE] [--include GLOB] [--exclude GLOB] [--gitignore] [--no-codeguardignore] [--max-findings N] [FILE|DIR|-] | version | help\n" + historyUsage + "\n" + baselineUsage
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
 }
 
 func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) int {
+	if len(args) > 0 && (args[0] == "config" || args[0] == "report" || args[0] == "policy") {
+		return reports(args, out, diag)
+	}
 	if len(args) == 1 {
 		switch args[0] {
 		case "help", "--help", "-h":
 			fmt.Fprintln(out, usage)
 			return 0
 		case "version", "--version":
-			fmt.Fprintln(out, "codeguard 0.4.0")
+			fmt.Fprintln(out, "codeguard "+reporting.Version)
 			return 0
 		}
 	}
 	if len(args) > 0 && args[0] == "baseline" {
+		if len(args) > 1 && (args[1] == "scan" || args[1] == "compare") {
+			for _, arg := range args[2:] {
+				name, _, _ := strings.Cut(arg, "=")
+				if name == "--format" || name == "--policy" || name == "--config" {
+					return reports(args, out, diag)
+				}
+			}
+		}
 		return baseline(args[1:], out, diag)
 	}
 	if len(args) > 0 && args[0] == "git" {

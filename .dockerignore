@@ -13,3 +13,9 @@
 !gitscan/*.go
 !findings/
 !findings/*.go
+!policy/
+!policy/*.go
+!config/
+!config/*.go
+!reporting/
+!reporting/*.go

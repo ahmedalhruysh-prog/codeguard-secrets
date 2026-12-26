@@ -17,7 +17,15 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
 )
 
+type Limits struct {
+	MaxFiles   int      `json:"maxFiles"`
+	MaxCommits int      `json:"maxCommits"`
+	MaxFile    int64    `json:"maxFileBytes"`
+	MaxTotal   int64    `json:"maxTotalBytes"`
+	Disabled   []string `json:"disabledRules"`
+}
 type Options struct {
+	Limits               *Limits
 	ExpectedMAC          string
 	Mode                 string
 	Workers, MaxFindings int
@@ -54,7 +62,15 @@ type Group struct {
 	Presence  string     `json:"presence"`
 	Locations []Location `json:"locations"`
 }
+type Statistics struct {
+	Files    int   `json:"files"`
+	Commits  int   `json:"commits"`
+	Objects  int   `json:"objects"`
+	Bytes    int64 `json:"bytes"`
+	Excluded int   `json:"excluded"`
+}
 type Report struct {
+	Stats            Statistics     `json:"-"`
 	AbsenceEvaluated bool           `json:"absenceEvaluated"`
 	Coverage         string         `json:"coverage"`
 	Version          string         `json:"version"`
@@ -214,7 +230,13 @@ func (c *collector) coverage(source string, complete bool, failures map[string]i
 // Run يعتمد على جذر العمل الحالي كي لا تُفسّر أسماء يزوّدها المشروع كمسارات تحكم.
 func (s *Store) Run(ctx context.Context, action string, o Options) (Report, error) {
 	root, err := os.Getwd()
-	if !s.valid() || err != nil || !safeDir(root) || !outside(s.root.Name(), root) || o.MaxFindings < 1 || o.MaxFindings > scan.MaxFindings || o.Workers < 1 || o.Workers > 8 || o.RuleWide && !o.Allowlist {
+	if s.root == nil && (action != "scan" || o.Allowlist) {
+		return Report{}, invalid
+	}
+	if s.root != nil && (!s.valid() || !outside(s.root.Name(), root)) {
+		return Report{}, invalid
+	}
+	if err != nil || !safeDir(root) || o.MaxFindings < 1 || o.MaxFindings > scan.MaxFindings || o.Workers < 1 || o.Workers > 8 || o.RuleWide && !o.Allowlist {
 		return Report{}, invalid
 	}
 	if o.Mode != "worktree" && o.Mode != "git" && o.Mode != "both" {
@@ -257,7 +279,12 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 	fmt.Fprintf(coverage, "%s/%s/%d/", policyRevision, o.Mode, o.MaxFindings)
 	excluded := false
 	c.comparable = previous.Version == "baseline-2"
-	engine := detectors.Managed(derive(s.key, "secret", nil))
+	var disabled []string
+	if l := o.Limits; l != nil {
+		disabled = l.Disabled
+		fmt.Fprintf(coverage, "%d/%d/%d/%d/%v/", l.MaxFiles, l.MaxCommits, l.MaxFile, l.MaxTotal, disabled)
+	}
+	engine := detectors.Selected(derive(s.key, "secret", nil), disabled)
 	fileToken := func(p []byte) string { return s.token("file", p) }
 	if o.Mode != "git" {
 		dir, e := discovery.Open(".")
@@ -267,6 +294,11 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		defer dir.Close()
 		files := map[int]string{}
 		d := discovery.Defaults()
+		if l := o.Limits; l != nil {
+			d.MaxFiles = l.MaxFiles
+			d.MaxFile = l.MaxFile
+			d.MaxTotal = l.MaxTotal
+		}
 		d.Workers = o.Workers
 		d.MaxFindings = o.MaxFindings
 		d.NoCodeguardIgnore = true
@@ -276,6 +308,9 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 			return Report{}, invalid
 		}
 		c.coverage("worktree", tree.Complete, tree.Errors)
+		r.Stats.Files = tree.Scanned
+		r.Stats.Bytes = tree.Read
+		r.Stats.Excluded = tree.Excluded
 		excluded = tree.Excluded > tree.Reasons["git"]
 		for _, x := range tree.Findings {
 			c.add(x.Finding, "worktree", "", files[x.File], x.File)
@@ -283,6 +318,11 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 	}
 	if o.Mode != "worktree" {
 		d := gitscan.Defaults()
+		if l := o.Limits; l != nil {
+			d.MaxCommits = l.MaxCommits
+			d.MaxFile = l.MaxFile
+			d.MaxTotal = l.MaxTotal
+		}
 		d.All = true
 		d.OnCommit = func(id string) { fmt.Fprintln(coverage, id) }
 		d.FileToken = fileToken
@@ -290,6 +330,12 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		d.MaxFindings = max(1, o.MaxFindings-r.Occurrences)
 		history := gitscan.Scan(ctx, root, engine, d)
 		c.coverage("git", history.Complete, history.Errors)
+		r.Stats.Commits = history.Commits
+		r.Stats.Objects = history.Objects
+		r.Stats.Bytes += history.ReadBytes
+		for _, n := range history.Excluded {
+			r.Stats.Excluded += n
+		}
 		excluded = excluded || len(history.Excluded) > 0
 
 		for _, x := range history.Findings {
@@ -309,7 +355,7 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 	r.Coverage = s.token("coverage", coverage.Sum(nil))
 	r.AbsenceEvaluated = r.Complete && !excluded && previous.Coverage == r.Coverage
 
-	if now, e := rootID(); e != nil || now != rootIdentity || !s.valid() {
+	if now, e := rootID(); e != nil || now != rootIdentity || s.root != nil && !s.valid() {
 		return Report{}, invalid
 	}
 	if action == "compare" {

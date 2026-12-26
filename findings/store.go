@@ -3,6 +3,7 @@ package findings
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -390,4 +391,33 @@ func checkValue(d *json.Decoder, depth int) error {
 		return invalid
 	}
 	return nil
+}
+
+func Revision() string { return policyRevision }
+
+// لا يُسمح للإعدادات باختيار مسارها أو تغيير المخزن.
+func (s *Store) Config() ([]byte, error) {
+	if !s.valid() {
+		return nil, invalid
+	}
+	return s.read("config.json", 64<<10)
+}
+
+// يُنشأ مفتاح مؤقت لفحص واحد لا يقرأ ملفات التحكم ولا يكتبها.
+func Transient(ctx context.Context, o Options) (Report, error) {
+	if o.Allowlist || o.RuleWide || o.ExpectedMAC != "" {
+		return Report{}, invalid
+	}
+	s := &Store{}
+	rand.Read(s.key[:])
+	defer clear(s.key[:])
+	return s.Run(ctx, "scan", o)
+}
+
+// ينشئ قالب الإعدادات حصرياً في المخزن دون استبدال ملف قائم.
+func (s *Store) InitConfig(data []byte) error {
+	if len(data) > 64<<10 || !s.valid() {
+		return invalid
+	}
+	return s.write("config.json", data)
 }

@@ -60,4 +60,23 @@ jobs:
       - run: git version
       - run: go test -count=1 -v ./gitscan
       - run: go test -count=1 -v ./findings
-      - run: go test -count=1 -run "TestHistory|TestBaseline" ./cmd/codeguard
+      - run: go test -count=1 ./policy ./reporting ./config
+      - run: go test -count=1 -run "TestHistory|TestBaseline|TestReports" ./cmd/codeguard
+  merge-regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - if: github.event_name == 'push'
+        run: go test -count=100 -run '^TestRefsMerge$' ./gitscan
+      - if: github.event_name != 'push'
+        run: go test -race -count=100 -run '^TestRefsMerge$' ./gitscan
