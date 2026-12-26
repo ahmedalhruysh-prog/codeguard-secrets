@@ -36,3 +36,4 @@ quality: build
 	python3 scripts/findings-stress.py
 	python3 scripts/findings-quality.py --report
 	python3 scripts/policy-quality.py
+	python3 scripts/report-memory.py

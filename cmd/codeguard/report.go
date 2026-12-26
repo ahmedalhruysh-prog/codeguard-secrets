@@ -20,6 +20,24 @@ import (
 
 const reportingUsage = "codeguard config init|validate|show | policy validate|evaluate | report generate [--store DIR] [--config] [--policy strict|balanced|permissive|custom] [--format json|sarif|csv|html|text] [--compare] [.]"
 
+// نرفض تكرار الخيار ولو تغيّرت صيغة إسناده بدلاً من اعتماد آخر قيمة بصمت.
+type onceFlag struct {
+	flag.Value
+	used bool
+}
+
+func (v *onceFlag) Set(s string) error {
+	if v.used {
+		return config.Invalid
+	}
+	v.used = true
+	return v.Value.Set(s)
+}
+func (v *onceFlag) IsBoolFlag() bool {
+	b, ok := v.Value.(interface{ IsBoolFlag() bool })
+	return ok && b.IsBoolFlag()
+}
+
 func reports(args []string, out, diag io.Writer) int {
 	fail := func() int {
 		fmt.Fprintln(diag, "تعذر التحقق من خيارات التقرير أو المخزن أو إتمام العملية.")
@@ -79,6 +97,7 @@ func reports(args []string, out, diag io.Writer) int {
 	f.BoolVar(&cli.Compare, "compare", false, "")
 	f.BoolVar(&cli.Allowlist, "allowlist", false, "")
 	disabled := f.String("disabled-rules", "", "")
+	f.VisitAll(func(x *flag.Flag) { x.Value = &onceFlag{Value: x.Value} })
 	if f.Parse(args[2:]) != nil || f.NArg() > 1 || f.NArg() == 1 && (!scan || f.Arg(0) != ".") {
 		return fail()
 	}
@@ -96,7 +115,7 @@ func reports(args []string, out, diag io.Writer) int {
 		}
 		defer store.Close()
 	}
-	if *load || action == "config validate" || action == "config show" && store != nil {
+	if *load || action == "config validate" || (action == "config show" || action == "policy validate") && store != nil {
 		if store == nil {
 			return fail()
 		}

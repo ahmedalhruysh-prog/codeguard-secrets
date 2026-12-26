@@ -66,6 +66,10 @@ func compile(key [32]byte, managed bool, disabled []string, extra ...Rule) (scan
 			(r.Severity != "low" && r.Severity != "medium" && r.Severity != "high") || len(r.Pattern) > 4096 {
 			return nil, errors.New("خصائص قاعدة غير صالحة أو معرّف مكرر")
 		}
+		// نرشّح القواعد مرة واحدة. يبقى نمط Google المشترك لتصنيف Firebase.
+		if slices.Contains(disabled, r.ID) && r.ID != "google-api-key" && r.ID != assignmentRule().ID {
+			continue
+		}
 		re, err := regexp.Compile(r.Pattern)
 		if err != nil || re.MatchString("") || re.NumSubexp() > 1 {
 			return nil, errors.New("نمط قاعدة غير صالح")
@@ -74,11 +78,12 @@ func compile(key [32]byte, managed bool, disabled []string, extra ...Rule) (scan
 		r.Hint = strings.ToLower(r.Hint)
 		rules = append(rules, compiled{r, re})
 	}
+	omit := omissions{assignment: slices.Contains(disabled, assignmentRule().ID), entropy: slices.Contains(disabled, "high-entropy"), google: slices.Contains(disabled, "google-api-key"), firebase: slices.Contains(disabled, "firebase-key")}
 	return func(line []byte) []scan.Match {
 		if len(line) < 8 && len(extra) == 0 {
 			return nil
 		}
-		a := analysis{disabled: disabled, managed: managed, key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
+		a := analysis{omit: omit, managed: managed, key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
 		a.inspect(line, 0)
 		if a.limits != 0 {
 			a.matches = append(a.matches, scan.Match{Limits: a.limits})
@@ -115,8 +120,9 @@ type slot struct {
 	tag           [32]byte
 	frame, offset int
 }
+type omissions struct{ assignment, entropy, google, firebase bool }
 type analysis struct {
-	disabled         []string
+	omit             omissions
 	managed          bool
 	frames           int
 	key              *[32]byte
@@ -322,9 +328,6 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 	accepted := false
 	// نعطي القاعدة المتخصصة الأولوية على الإسناد العام والإنتروبيا.
 	for index, rule := range a.rules[:len(a.rules)-1] {
-		if slices.Contains(a.disabled, rule.ID) && rule.ID != "google-api-key" {
-			continue
-		}
 		if rule.Hint != "" && !bytes.Contains(lower, []byte(rule.Hint)) {
 			continue
 		}
@@ -353,12 +356,12 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 				continue
 			}
 			if rule.ID == "google-api-key" && bytes.Contains(bytes.ToLower(localLeft(left)), []byte("firebase")) {
-				if slices.Contains(a.disabled, "firebase-key") {
+				if a.omit.firebase {
 					continue
 				}
 				a.add("firebase-key", "medium", score, value, index < a.custom, frame, s)
 			} else {
-				if slices.Contains(a.disabled, rule.ID) {
+				if a.omit.google && rule.ID == "google-api-key" {
 					continue
 				}
 				a.add(rule.ID, rule.Severity, score, value, index < a.custom, frame, s)
@@ -383,7 +386,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 		}
 	}
 	generic := a.rules[len(a.rules)-1]
-	if !slices.Contains(a.disabled, generic.ID) && bytes.IndexAny(line, ":=") >= 0 {
+	if !a.omit.assignment && bytes.IndexAny(line, ":=") >= 0 {
 		for _, idx := range a.limitedMatches(generic.re, line) {
 			s, e := idx[2], idx[3]
 			if overlaps(covered, s, e) {
@@ -414,7 +417,7 @@ func (a *analysis) inspect(line []byte, depth int) bool {
 			a.add(generic.ID, generic.Severity, max(35, score), line[s:e], false, frame, s)
 		}
 	}
-	if slices.Contains(a.disabled, "high-entropy") {
+	if a.omit.entropy {
 		return accepted
 	}
 	for _, idx := range tokens {

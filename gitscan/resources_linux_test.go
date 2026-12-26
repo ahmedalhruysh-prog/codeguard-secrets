@@ -66,3 +66,54 @@ func TestRepeatedShutdown(t *testing.T) {
 		t.Fatal("نمو الموارد بعد التكرار")
 	}
 }
+
+// ننهي خيط المستدعي عمداً مع بقاء العملية وسياق الفحص حيّين.
+func TestBatchSurvivesCallerThread(t *testing.T) {
+	p := create(t)
+	p.write("a", "ordinary")
+	p.commit()
+	r, e := open(t.Context(), p.root)
+	if e != nil {
+		t.Fatal("إعداد اللقطة")
+	}
+	defer os.RemoveAll(r.root)
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	done := make(chan struct{})
+	var b *batch
+	var tid int
+	var launch func()
+	launch = func() {
+		runtime.LockOSThread()
+		// يحتفظ Go بخيط العملية الرئيسي حتى بعد خروج المهمة المرتبطة به.
+		if syscall.Gettid() == os.Getpid() {
+			go launch()
+			<-done
+			runtime.UnlockOSThread()
+			return
+		}
+		tid = syscall.Gettid()
+		b, e = r.startBatch()
+		close(done)
+		// الخروج دون فك القفل يجعل Go ينهي الخيط.
+	}
+	go launch()
+	<-done
+	if e != nil {
+		t.Fatal("تشغيل Git")
+	}
+	defer b.close()
+	deadline := time.Now().Add(5 * time.Second)
+	for syscall.Tgkill(os.Getpid(), tid, 0) == nil {
+		if time.Now().After(deadline) || t.Context().Err() != nil {
+			t.Fatal("بقي الخيط")
+		}
+		runtime.Gosched()
+	}
+	if _, e := b.input.Write([]byte("HEAD\n")); e != nil {
+		t.Fatal("توقف Git عند خروج الخيط")
+	}
+	if _, e := b.output.ReadSlice('\n'); e != nil {
+		t.Fatal("فقد استجابة Git عند خروج الخيط")
+	}
+}

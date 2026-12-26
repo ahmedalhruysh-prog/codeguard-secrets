@@ -2,7 +2,7 @@ package gitscan
 
 import (
 	"os"
-
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -41,5 +41,18 @@ func (c *command) Start() error {
 			return err
 		}
 	}
-	return c.Cmd.Start()
+	// ترتبط Pdeathsig بالخيط الذي أنشأ الابن. نثبته إلى أن يجمع Wait حالة الابن.
+	ready := make(chan error)
+	release := make(chan struct{})
+	c.release = func() { close(release) }
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		err := c.Cmd.Start()
+		ready <- err
+		if err == nil {
+			<-release
+		}
+	}()
+	return <-ready
 }

@@ -2,6 +2,7 @@ package reporting
 
 import (
 	"bytes"
+	"encoding/json"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/config"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/findings"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
@@ -24,12 +25,12 @@ func TestInjection(t *testing.T) {
 	for _, format := range formats {
 		c := config.Defaults()
 		c.Format = format
-		for _, attack := range []string{"=SUM(A1)", "+1", "@SUM", "-1", "<script>", "\x1b[31m", "\r\n=1"} {
+		for _, attack := range []string{"=SUM(A1)", "+1", "@SUM", "-1+999", "\t=SUM(A1)", "<script>", "\x1b[31m", "\r\n=1"} {
 			r := sample(1)
 			r.Errors = map[string]int{attack: 1}
 			r.Groups[0].SecretID = attack
 			var b bytes.Buffer
-			if code, e := Write(&b, r, c, 0); code != 2 || e != nil || bytes.Contains(b.Bytes(), []byte(attack)) && attack != "-1" {
+			if code, e := Write(&b, r, c, 0); code != 2 || e != nil || bytes.Contains(b.Bytes(), []byte(attack)) {
 				t.Fatal("تسريب في التقرير", format)
 			}
 			r.Groups[0].Locations[0].Rule = attack
@@ -69,5 +70,27 @@ func BenchmarkRender(b *testing.B) {
 			}
 			b.ReportMetric(float64(out.Len()), "bytes/report")
 		})
+	}
+}
+
+func TestMixedSuppressions(t *testing.T) {
+	r := sample(2)
+	r.Groups[0].Locations = append(r.Groups[0].Locations, r.Groups[1].Locations[0])
+	r.Groups = r.Groups[:1]
+	r.Unique = 1
+	r.Active = 1
+	r.Suppressed = 1
+	r.Groups[0].Locations[0].Exception = 1
+	c := config.Defaults()
+	c.Format = "sarif"
+	var out bytes.Buffer
+	code, e := Write(&out, r, c, 0)
+	var doc struct {
+		Runs []struct {
+			Results []struct{ Suppressions []json.RawMessage }
+		}
+	}
+	if e != nil || code != 1 || json.Unmarshal(out.Bytes(), &doc) != nil || len(doc.Runs) != 1 || len(doc.Runs[0].Results) != 2 || len(doc.Runs[0].Results[0].Suppressions) != 1 || len(doc.Runs[0].Results[1].Suppressions) != 0 {
+		t.Fatal("انتقال الاستثناء إلى نتيجة نشطة")
 	}
 }

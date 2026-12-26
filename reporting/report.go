@@ -89,6 +89,9 @@ func project(r findings.Report, c config.Settings, d time.Duration) (document, e
 	}
 	ids := detectors.RuleIDs()
 	rows := []Row{}
+	if !c.SummaryOnly {
+		rows = make([]Row, 0, r.Occurrences)
+	}
 	files := map[string]int{}
 	total := 0
 	for i, g := range r.Groups {
@@ -177,19 +180,65 @@ func table(w io.Writer, d document) error {
 
 type object map[string]any
 
+type result struct {
+	Rule    string `json:"ruleId"`
+	Level   string `json:"level"`
+	Message struct {
+		Text string `json:"text"`
+	} `json:"message"`
+	Properties Row `json:"properties"`
+	Locations  [1]struct {
+		Physical struct {
+			Artifact struct {
+				URI string `json:"uri"`
+			} `json:"artifactLocation"`
+			Region struct {
+				Line int `json:"startLine"`
+			} `json:"region"`
+		} `json:"physicalLocation"`
+	} `json:"locations"`
+	Suppressions []suppression `json:"suppressions,omitempty"`
+}
+type suppression struct {
+	Kind   string `json:"kind"`
+	Status string `json:"status"`
+}
+
+// نحتفظ بنتيجة واحدة أثناء الترميز ولا نبني شجرة خرائط لكل المواضع.
 func sarif(w io.Writer, d document) error {
-	results := make([]object, 0, len(d.Rows))
-	for _, x := range d.Rows {
-		level := map[string]string{"high": "error", "medium": "warning", "low": "note"}[x.Severity]
-		hit := object{"ruleId": x.Rule, "level": level, "message": object{"text": "بيانات اعتماد محتملة. راجع الموضع ودوّر المفتاح عند ثبوت التسريب."}, "properties": x,
-			"locations": []object{{"physicalLocation": object{"artifactLocation": object{"uri": fmt.Sprintf("file-%d", x.File)}, "region": object{"startLine": x.Line}}}}}
-		if x.Exception > 0 {
-			hit["suppressions"] = []object{{"kind": "external", "status": "accepted"}}
-		}
-		results = append(results, hit)
+	run := object{"tool": object{"driver": object{"name": "CodeGuard Secrets", "version": Version}}, "properties": d.Summary, "invocations": []object{{"executionSuccessful": d.Summary.Complete}}}
+	header, e := json.Marshal(run)
+	if e != nil {
+		return e
 	}
-	run := object{"tool": object{"driver": object{"name": "CodeGuard Secrets", "version": Version}}, "results": results, "properties": d.Summary, "invocations": []object{{"executionSuccessful": d.Summary.Complete}}}
-	return json.NewEncoder(w).Encode(object{"version": "2.1.0", "runs": []object{run}})
+	if _, e = fmt.Fprintf(w, `{"version":"2.1.0","runs":[%s,"results":[`, header[:len(header)-1]); e != nil {
+		return e
+	}
+	enc := json.NewEncoder(w)
+	var hit result
+	hit.Message.Text = "بيانات اعتماد محتملة. راجع الموضع ودوّر المفتاح عند ثبوت التسريب."
+	accepted := []suppression{{"external", "accepted"}}
+	for i, x := range d.Rows {
+		if i != 0 {
+			if _, e = io.WriteString(w, ","); e != nil {
+				return e
+			}
+		}
+		hit.Rule = x.Rule
+		hit.Level = map[string]string{"high": "error", "medium": "warning", "low": "note"}[x.Severity]
+		hit.Properties = x
+		hit.Locations[0].Physical.Artifact.URI = "file-" + strconv.Itoa(x.File)
+		hit.Locations[0].Physical.Region.Line = x.Line
+		hit.Suppressions = nil
+		if x.Exception > 0 {
+			hit.Suppressions = accepted
+		}
+		if e = enc.Encode(&hit); e != nil {
+			return e
+		}
+	}
+	_, e = io.WriteString(w, "]}]}\n")
+	return e
 }
 
 var page = template.Must(template.New("page").Parse(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'"><title>نتائج الفحص</title></head><body><h1>نتائج الفحص</h1><p>{{.Title}}</p><details><summary>التغطية والتوزيع والسياسة</summary><pre dir="auto">{{.Details}}</pre></details><table><thead><tr><th>المجموعة</th><th>الملف</th><th>السطر</th><th>المصدر</th><th>الحالة</th><th>الموضع</th><th>الوجود</th><th>القاعدة</th><th>الخطورة</th><th>الثقة</th><th>الاستثناء</th></tr></thead><tbody>{{range .Rows}}<tr><td>{{.Group}}</td><td>{{.File}}</td><td>{{.Line}}</td><td>{{.Source}}</td><td>{{.Status}}</td><td>{{.Location}}</td><td>{{.Presence}}</td><td>{{.Rule}}</td><td>{{.Severity}}</td><td>{{.Confidence}}</td><td>{{.Exception}}</td></tr>{{end}}</tbody></table></body></html>`))

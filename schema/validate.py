@@ -206,6 +206,7 @@ with tempfile.TemporaryDirectory() as directory:
     if os.environ.get("SARIF_SCHEMA"):
         validator = Draft4Validator(json.loads(Path(os.environ["SARIF_SCHEMA"]).read_text()))
         check(validator.is_valid(sarif) and validator.is_valid(json.loads(generate("sarif", "--summary-only"))))
+        check(validator.is_valid(json.loads(generate("sarif", "--max-findings", "1", code=2))))
         print("نجح التحقق بمخطط OASIS المحلي")
     lines = list(csv.reader(io.StringIO(generate("csv").decode())))
     check(len(lines) == 4 and all(len(row) == 13 for row in lines))
@@ -214,3 +215,32 @@ with tempfile.TemporaryDirectory() as directory:
     check(b"default-src 'none'" in html and b"<script" not in html and b"http" not in html.replace(b"http-equiv", b""))
     check("مواضع" in generate("text").decode())
 print("نجح اختبار الإعدادات وصيغ التقرير الخمس")
+
+# نتحقق من فصل الاستثناء عن الموضع الجديد في جميع صيغ العرض.
+with tempfile.TemporaryDirectory() as directory:
+    store = Path(directory) / "state"
+    root = Path(directory) / "project"
+    root.mkdir()
+    path = root / "@private-name"
+    path.write_bytes(b"password=synthetic-canary")
+    check(subprocess.run([binary, "baseline", "init", "--store", str(store)], cwd=root,
+                         capture_output=True).returncode == 0)
+    flags = ["--store", str(store)]
+    generate("json", *flags, "--create-baseline")
+    old = json.loads((store / "baseline.json").read_bytes())
+    control = store / "allowlist.json"
+    control.write_text(json.dumps({"version": "allowlist-1", "scope": old["scope"], "entries": [
+        {"rule": "credential-assignment", "reason": "synthetic", "expires": "2099-01-01"}]}))
+    control.chmod(0o600)
+    path.write_bytes(b"password=synthetic-canary\npassword=second-canary")
+    flags.extend(["--compare", "--allowlist", "--allow-rule-wide"])
+    for fmt in ("csv", "html", "text", "json", "sarif"):
+        payload = generate(fmt, *flags)
+        check(all(x not in payload for x in [b"private-name", b"second-canary", old["ids"][0].encode()]))
+        if fmt == "sarif":
+            report = json.loads(payload)
+            hits = report["runs"][0]["results"]
+            check(len(hits) == 2 and "suppressions" in hits[0] and "suppressions" not in hits[1])
+            if os.environ.get("SARIF_SCHEMA"):
+                check(validator.is_valid(report))
+print("نجح فصل المواضع الجديدة عن المستثناة في الصيغ الخمس")

@@ -66,3 +66,40 @@ func TestReports(t *testing.T) {
 		t.Fatal("أولوية الإعدادات")
 	}
 }
+
+func TestReportsPolicyBoundaries(t *testing.T) {
+	root := testutil.Parent(t)
+	project := filepath.Join(root, "work")
+	if os.Mkdir(project, 0700) != nil {
+		t.Fatal("تعذر إعداد المشروع")
+	}
+	t.Chdir(project)
+	store := filepath.Join(root, "state")
+	if findings.Init(store) != nil {
+		t.Fatal("تعذر إعداد المخزن")
+	}
+	control := filepath.Join(store, "config.json")
+	if os.WriteFile(control, []byte(`{"version":"config-1","disabledRules":["credential-assignment"]}`), 0600) != nil || os.WriteFile("file", []byte("password=synthetic-test-998"), 0600) != nil {
+		t.Fatal("تعذر إعداد العينة")
+	}
+	check := func(want int, args ...string) {
+		t.Helper()
+		var out, diag bytes.Buffer
+		if got := reports(args, &out, &diag); got != want || want == 3 && out.Len() != 0 {
+			t.Errorf("الرمز المتوقع %d والفعلي %d", want, got)
+		}
+	}
+	check(3, "policy", "evaluate", "--policy", "strict", "--policy=permissive")
+	check(3, "policy", "evaluate", "--store", store, "--config", "--config=false")
+	check(3, "policy", "evaluate", "--store", store, "--config")
+	check(1, "policy", "evaluate", "--store", store, "--config", "--disabled-rules=")
+	if os.WriteFile(control, []byte(`{"version":"config-1","workers":0}`), 0600) != nil {
+		t.Fatal("تغيير الإعدادات")
+	}
+	check(3, "policy", "validate", "--store", store)
+	check(3, "policy", "evaluate", "--store", store, "--config", "--workers", "1")
+	if os.WriteFile(control, []byte(`{"version":"config-1"}`), 0600) != nil || os.Link(control, filepath.Join(root, "link")) != nil {
+		t.Fatal("تعذر إعداد الرابط")
+	}
+	check(3, "config", "validate", "--store", store)
+}

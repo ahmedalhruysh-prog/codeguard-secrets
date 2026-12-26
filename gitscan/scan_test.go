@@ -122,20 +122,20 @@ func TestRefsMerge(t *testing.T) {
 	p.commit()
 	o := Defaults()
 	if s := p.scan(o); !s.Complete || len(s.Findings) != 0 {
-		t.Fatal("النطاق الافتراضي")
+		t.Fatalf("النطاق الافتراضي، الأخطاء %v، الالتزامات %d، الكائنات %d، النتائج %d، الزمن %d", s.Errors, s.Commits, s.Objects, len(s.Findings), s.Duration)
 	}
 	o.Branch = "side"
 	if s := p.scan(o); !s.Complete || len(s.Findings) != 1 {
-		t.Fatal("فرع")
+		t.Fatalf("فرع، الأخطاء %v، الالتزامات %d، الكائنات %d، النتائج %d، الزمن %d", s.Errors, s.Commits, s.Objects, len(s.Findings), s.Duration)
 	}
 	o = Defaults()
 	o.All = true
 	if s := p.scan(o); !s.Complete || len(s.Findings) != 1 || s.Commits != 3 {
-		t.Fatal("المراجع")
+		t.Fatalf("المراجع، الأخطاء %v، الالتزامات %d، الكائنات %d، النتائج %d، الزمن %d", s.Errors, s.Commits, s.Objects, len(s.Findings), s.Duration)
 	}
 	p.git("merge", "--no-ff", "side", "-m", "merge")
 	if s := p.scan(o); !s.Complete || s.Commits != 4 || len(s.Findings) != 2 || s.Objects != 3 {
-		t.Fatal("الدمج")
+		t.Fatalf("الدمج، الأخطاء %v، الالتزامات %d، الكائنات %d، النتائج %d، الزمن %d", s.Errors, s.Commits, s.Objects, len(s.Findings), s.Duration)
 	}
 	p.git("checkout", "-qb", "temporary")
 	p.write("a", "password=synthetic-tag")
@@ -144,7 +144,7 @@ func TestRefsMerge(t *testing.T) {
 	p.git("checkout", "base")
 	p.git("branch", "-D", "temporary")
 	if s := p.scan(o); !s.Complete || len(s.Findings) != 3 {
-		t.Fatal("التزام لا يصل إليه سوى وسم")
+		t.Fatalf("التزام لا يصل إليه سوى وسم، الأخطاء %v، الالتزامات %d، الكائنات %d، النتائج %d، الزمن %d", s.Errors, s.Commits, s.Objects, len(s.Findings), s.Duration)
 	}
 }
 
@@ -289,5 +289,36 @@ func TestCoverageAndBatching(t *testing.T) {
 	o.MaxFindings = 9
 	if s := p.scan(o); s.Complete || len(s.Findings) != 9 || s.Errors["findings"] == 0 {
 		t.Fatal("تجاوز حد الدفعات")
+	}
+}
+
+func TestMergeOrdering(t *testing.T) {
+	p := create(t)
+	p.write("a", "ordinary")
+	p.commit()
+	p.git("checkout", "-qb", "side")
+	p.write("a", "password="+secret)
+	side := p.commit()
+	p.git("checkout", "base")
+	p.write("b", "ordinary")
+	p.commit()
+	p.git("merge", "--no-ff", "side", "-m", "merge")
+	head := p.git("rev-parse", "HEAD")
+	o := Defaults()
+	o.All = true
+	o.Workers = 1
+	first := p.scan(o)
+	p.git("pack-refs", "--all")
+	o.Workers = 8
+	second := p.scan(o)
+	if !first.Complete || !second.Complete || len(first.Findings) != 2 || !reflect.DeepEqual(first.Findings, second.Findings) {
+		t.Fatal("عدم ثبات نتائج المراجع متساوية الزمن")
+	}
+	hits := map[string]int{}
+	for _, f := range first.Findings {
+		hits[f.Commit]++
+	}
+	if hits[side] != 1 || hits[head] != 1 {
+		t.Fatal("نسبة النتيجة إلى التزام خاطئ")
 	}
 }

@@ -8,7 +8,7 @@
 
 ## الإعدادات
 
-يقدم `config init` قالباً إلى stdout، أو ينشئ `config.json` حصرياً مع `--store`. يستلزم ذلك مخزناً مهيّأً بواسطة `baseline init`. يقرأ `config validate --store` و`config show --store` الملف، ويطبع `config show` وحده القيم الافتراضية. استخدم `policy validate --store "$STORE" --config` للتحقق من سياسة الملف. لا تبحث الأداة في المشروع أو أدلته الآباء عن إعدادات.
+يقدم `config init` قالباً إلى stdout، أو ينشئ `config.json` حصرياً مع `--store`. يستلزم ذلك مخزناً مهيّأً بواسطة `baseline init`. يقرأ `config validate --store` و`config show --store` الملف، ويطبع `config show` وحده القيم الافتراضية. يقرأ `policy validate --store "$STORE"` الملف أيضاً حتى دون `--config`. لا تبحث الأداة في المشروع أو أدلته الآباء عن إعدادات.
 
 مثال لإعدادات يدوية في المخزن الموثوق بصلاحية 0600 على Linux أو ACL خاصة على Windows.
 

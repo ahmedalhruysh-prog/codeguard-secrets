@@ -22,14 +22,15 @@ def check(ok):
         raise RuntimeError("فشل التحقق من عينة إدارة النتائج")
 
 
-def run(action):
+def run(action, exe=binary, as_report=reporting, workers=4):
     args = (["scan", "."] if legacy else
             ["baseline", action, "--store", str(store), "."])
-    if reporting:
+    if as_report:
         args = ["report", "generate", "."]
+    args[-1:-1] = ["--workers", str(workers)]
     with tempfile.TemporaryFile() as output:
         start = time.monotonic()
-        p = subprocess.Popen([binary, *args], cwd=root, stdout=output, stderr=subprocess.STDOUT)
+        p = subprocess.Popen([exe, *args], cwd=root, stdout=output, stderr=subprocess.STDOUT)
         _, status, usage = os.wait4(p.pid, 0)
         p.returncode = os.waitstatus_to_exitcode(status)
         elapsed = time.monotonic() - start
@@ -37,11 +38,11 @@ def run(action):
         wire = output.read()
     check(p.returncode == 1 and all(v.encode() not in wire for v in values))
     report = json.loads(wire)
-    if reporting:
+    if as_report:
         check(report["summary"]["complete"] and report["summary"]["decision"]["violations"] == 4000)
     else:
         check(report["complete"])
-    return report, total / elapsed / 1e6, usage.ru_maxrss
+    return report, total / elapsed / 1e6, usage.ru_maxrss, usage.ru_utime + usage.ru_stime, elapsed, len(wire)
 
 
 with tempfile.TemporaryDirectory() as temp:
@@ -63,6 +64,26 @@ with tempfile.TemporaryDirectory() as temp:
     if not legacy and not reporting:
         check(subprocess.run([binary, "baseline", "init", "--store", str(store)],
                              cwd=root, capture_output=True).returncode == 0)
+    if sys.argv[1:2] == ["--matrix"]:
+        # ندوّر ترتيب النسخ على الملفات نفسها ونستبعد جولة الإحماء.
+        old, initial = (Path(x).resolve() for x in sys.argv[2:])
+        cases = [("base",old,False),("initial",initial,False),("review",binary,False),
+                 ("report-initial",initial,True),("report-review",binary,True)]
+        for workers in [1,4]:
+            samples = {name:[] for name,_,_ in cases}
+            for turn in range(11):
+                for name,exe,mode in cases:
+                    doc,*metrics = run("scan",exe,mode,workers)
+                    summary = doc["summary"] if mode else doc
+                    check(summary["unique"] == 100 and summary["occurrences"] == 4000)
+                    if turn:
+                        samples[name].append(metrics)
+                cases = cases[1:] + cases[:1]
+            for name, rows in samples.items():
+                speeds = [x[0] for x in rows]
+                print(workers,name,*(round(statistics.median(v),4) for v in zip(*rows)),
+                      round(min(speeds),2),round(max(speeds),2),flush=True)
+        sys.exit(0)
     rounds = [run("scan") for _ in range(3)]
     r = rounds[-1][0]
     print(total, "بايت، وسيط السرعة والذاكرة", *(round(statistics.median(x[i] for x in rounds), 2) for i in (1, 2)))
