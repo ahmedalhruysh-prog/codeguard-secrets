@@ -5,12 +5,12 @@ package detectors
 func providerRules() []Rule {
 	rules := []Rule{
 		{"digitalocean-token", "high", "do", `\bdo[por]_v1_[a-f0-9]{64}\b`, 96},
-		{"docker-token", "high", "dckr_pat_", `\bdckr_pat_[A-Za-z0-9_-]{20,128}`, 94},
-		{"npm-token", "high", "npm_", `\bnpm_[A-Za-z0-9]{36,128}\b`, 95},
+		{"docker-token", "high", "dckr_pat_", `\bdckr_pat_[A-Za-z0-9_-]{20,}`, 94},
+		{"npm-token", "high", "npm_", `\bnpm_[A-Za-z0-9]{36,}\b`, 95},
 		{"pypi-token", "high", "pypi-", `\bpypi-AgEI[A-Za-z0-9_-]{32,}`, 95},
 		{"anthropic-key", "high", "sk-ant-", `\bsk-ant-(?:api|admin)[0-9]{2}-[A-Za-z0-9_-]{24,}`, 96},
-		{"huggingface-token", "high", "hf_", `\bhf_[A-Za-z0-9]{30,64}\b`, 90},
-		{"groq-key", "high", "gsk_", `\bgsk_[A-Za-z0-9]{32,128}\b`, 90},
+		{"huggingface-token", "high", "hf_", `\bhf_[A-Za-z0-9]{30,}\b`, 90},
+		{"groq-key", "high", "gsk_", `\bgsk_[A-Za-z0-9]{32,}\b`, 90},
 		{"sendgrid-key", "high", "sg.", `\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}`, 97},
 		{"telegram-token", "high", ":", `\b(?:bot)?([0-9]{6,12}:[A-Za-z0-9_-]{35})`, 90},
 		{"vault-token", "high", "hv", `\bhv[sb]\.[A-Za-z0-9_-]{20,}`, 90},
@@ -54,3 +54,18 @@ var contextualIDs = func() map[string]bool {
 
 // Contextual يميّز التصنيف المبني على اسم اعتماد المزوّد عن مطابقة بنية الرمز.
 func Contextual(id string) bool { return contextualIDs[id] }
+
+// لا نأخذ بادئة بطول صحيح من قيمة أطول ذات أبجدية متصلة.
+func continuesToken(id string, c byte) bool {
+	switch id {
+	case "google-api-key", "sendgrid-key", "telegram-token", "aws-secret-key", "azure-storage":
+		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
+			return true
+		}
+		if id == "aws-secret-key" || id == "azure-storage" {
+			return c == '/' || c == '+' || c == '='
+		}
+		return c == '_' || c == '-'
+	}
+	return false
+}
