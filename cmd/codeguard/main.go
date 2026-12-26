@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,7 +14,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/discovery"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/reporting"
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/scan"
@@ -35,7 +35,7 @@ func main() {
 		debug.SetMemoryLimit(min(int64(mib)<<20, debug.SetMemoryLimit(-1)))
 		args = args[1:]
 	}
-	os.Exit(run(args, os.Stdin, os.Stdout, os.Stderr, detectors.Default()))
+	os.Exit(run(args, os.Stdin, os.Stdout, os.Stderr, nil))
 }
 
 func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) int {
@@ -107,7 +107,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 	})
 
 	var path string
-	var verify func() bool
+	var verify, stable func() bool
 	if flags.NArg() == 1 && flags.Arg(0) != "-" {
 		name := strings.TrimSuffix(flags.Arg(0), "/")
 		if name != "." {
@@ -140,7 +140,8 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		}
 		input := &io.LimitedReader{R: f, N: info.Size()}
 		in = input
-		verify = func() bool { return input.N == 0 && discovery.Unchanged(f, info) }
+		verify = func() bool { return input.N == 0 }
+		stable = func() bool { return discovery.Unchanged(f, info) }
 	}
 	if limit == 0 || verify != nil {
 		limit = -1
@@ -162,22 +163,38 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		unregister := context.AfterFunc(ctx, func() { _ = pipe.Close() })
 		defer unregister()
 	}
-	in = &guardedReader{ctx: ctx, src: in, left: limit}
-	var report scan.Report
-	var err error
-	if live, ok := engine.(interface {
-		ScanTo(io.Reader, string, func(scan.Finding) bool) error
-	}); ok {
-		report, err = scan.CollectLimit(in, path, live.ScanTo, o.MaxFindings)
-	} else {
-		report, err = engine.ScanSource(in, path)
-	}
-	if streamError(ctx) != nil {
-		fmt.Fprintln(diag, "الفحص غير مكتمل بسبب الإلغاء أو انقضاء المهلة")
+	guard := &guardedReader{ctx: ctx, src: in, left: limit}
+	report, err := collectStream(guard, path, engine, o.MaxFindings)
+	// لا ننشر نتائج ملف تبدلت هويته، حتى لو انقضت المهلة أيضاً.
+	if stable != nil && !stable() {
+		fmt.Fprintln(diag, "تغيّر الملف أثناء القراءة")
 		return 2
 	}
-	if err != nil || len(report.Findings) > o.MaxFindings || verify != nil && !verify() {
-		fmt.Fprintln(diag, "تعذّر الفحص بسبب خطأ في القراءة أو تجاوز حدود الفحص")
+	reason := ""
+	switch {
+	case streamError(ctx) != nil:
+		reason = "cancelled"
+	case errors.Is(err, scan.ErrLimit):
+		reason = "findings"
+	case guard.exhausted:
+		reason = "bytes"
+	case err != nil || verify != nil && !verify():
+		fmt.Fprintln(diag, "تعذّرت قراءة المدخلات")
+		return 2
+	}
+	if reason != "" {
+		if len(report.Findings) > 0 {
+			partial := struct {
+				Version  string         `json:"version"`
+				Complete bool           `json:"complete"`
+				Reason   string         `json:"reason"`
+				Findings []scan.Finding `json:"findings"`
+			}{"partial-1", false, reason, report.Findings}
+			if json.NewEncoder(out).Encode(partial) != nil {
+				fmt.Fprintln(diag, "تعذّرت كتابة التقرير الجزئي")
+			}
+		}
+		fmt.Fprintln(diag, "الفحص غير مكتمل بسبب الإلغاء أو حدود الفحص أو تعذر القراءة")
 		return 2
 	}
 	if json.NewEncoder(out).Encode(report) != nil {
@@ -259,4 +276,19 @@ func warnCoverage(w io.Writer, limits scan.Limits) {
 	if limits&scan.DecodeLimit != 0 {
 		fmt.Fprintln(w, "تغطية جزئية بسبب حدود فك الترميز.")
 	}
+}
+
+// نحتفظ بما اكتمل قبل الخطأ دون تغيير عقد ScanSource القديم.
+func collectStream(in io.Reader, path string, engine scan.Engine, limit int) (scan.Report, error) {
+	if live, ok := engine.(interface {
+		ScanTo(io.Reader, string, func(scan.Finding) bool) error
+	}); ok {
+		return scan.CollectLimit(in, path, live.ScanTo, limit)
+	}
+	report, err := engine.ScanSource(in, path)
+	if len(report.Findings) > limit {
+		report.Findings = report.Findings[:limit]
+		err = scan.ErrLimit
+	}
+	return report, err
 }

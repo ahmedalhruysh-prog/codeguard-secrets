@@ -1,0 +1,2 @@
+TP FP TN FN Precision Recall F1 FPR
+1200 0 1200 0 100.0 100.0 100.0 0.0

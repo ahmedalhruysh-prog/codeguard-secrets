@@ -14,3 +14,13 @@ func TestIdentityBudgetBlocksBaseline(t *testing.T) {
 		t.Fatal("حُفظ خط أساس جزئي")
 	}
 }
+
+func TestPositionCompatibility(t *testing.T) {
+	s, _ := setup(t)
+	c := collector{store: s}
+	for _, p := range []string{"a", "b", "a", "history\x00synthetic"} {
+		if c.positionID(p) != s.token("position", []byte(p)) {
+			t.Fatal("تغيرت بصمة الموضع")
+		}
+	}
+}

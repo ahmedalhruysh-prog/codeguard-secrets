@@ -62,6 +62,7 @@ jobs:
       - run: go test -count=1 -v ./findings
       - run: go test -count=1 ./policy ./reporting ./config
       - run: go test -count=1 ./detectors ./scan
+      - run: go test -count=1 -run "^Test(ClockBudget|PartialStream|CancelledStream|Wire|DelayedSignal)$" ./cmd/codeguard
       - name: بناء برنامج اختبارات الواجهة والتحقق منه
         shell: pwsh
         run: |

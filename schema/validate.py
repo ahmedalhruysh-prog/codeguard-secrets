@@ -244,3 +244,12 @@ with tempfile.TemporaryDirectory() as directory:
             if os.environ.get("SARIF_SCHEMA"):
                 check(validator.is_valid(report))
 print("نجح فصل المواضع الجديدة عن المستثناة في الصيغ الخمس")
+
+partial_schema = json.loads(Path(__file__).with_name("report-partial-v1.json").read_text())
+Draft202012Validator.check_schema(partial_schema)
+partial = subprocess.run(sys.argv[1:] + ["scan", "--max-findings", "1", "-"],
+                         input=b"password=synthetic-canary\n" * 3, capture_output=True)
+check(partial.returncode == 2 and b"synthetic-canary" not in partial.stdout + partial.stderr)
+payload = json.loads(partial.stdout)
+check(Draft202012Validator(partial_schema).is_valid(payload) and len(payload["findings"]) == 1)
+check(not current.is_valid(payload))

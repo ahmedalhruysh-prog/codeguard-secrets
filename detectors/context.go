@@ -38,7 +38,7 @@ func shortOK(line, left []byte, s, e int) bool {
 			return false
 		}
 		if len(value) == 5 {
-			return distinctLiteral(value)
+			return variedLiteral(value)
 		}
 		return len(value) >= 6 && Entropy(value) >= 2.5
 	}
@@ -53,7 +53,7 @@ func shortOK(line, left []byte, s, e int) bool {
 	}
 	// لا نعد تسلسلاً أبجدياً بسيطاً قصيراً دليلاً كافياً.
 	if len(value) == 4 {
-		return !shortReference.Match(value) && distinctLiteral(value)
+		return !shortReference.Match(value) && variedLiteral(value)
 	}
 	if len(value) < 5 || Entropy(value) < 1.8 {
 		return false
@@ -78,11 +78,15 @@ func sessionTransport(left []byte) bool {
 }
 
 // قرينة إضافية للنصوص القصيرة شديدة الالتباس، لا تُستخدم وحدها خارج حقل كلمة مرور.
-func distinctLiteral(v []byte) bool {
+func variedLiteral(v []byte) bool {
 	ascending, descending := true, true
+	repeats := 0
 	for i := 1; i < len(v); i++ {
 		if bytes.IndexByte(v[:i], v[i]) >= 0 {
-			return false
+			repeats++
+			if repeats > 1 {
+				return false
+			}
 		}
 		ascending = ascending && v[i] == v[i-1]+1
 		descending = descending && v[i]+1 == v[i-1]

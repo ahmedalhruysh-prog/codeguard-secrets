@@ -125,7 +125,11 @@ func (a Analyzer) ScanSource(r io.Reader, path string) (Report, error) {
 }
 
 func collect(r io.Reader, path string, stream func(io.Reader, string, func(Finding) bool) error) (Report, error) {
-	return CollectLimit(r, path, stream, MaxFindings)
+	result, err := CollectLimit(r, path, stream, MaxFindings)
+	if err != nil {
+		return Report{}, err
+	}
+	return result, nil
 }
 
 // CollectLimit يوقف مولد النتائج بمجرد إثبات تجاوز العدد المطلوب.
@@ -144,10 +148,7 @@ func CollectLimit(r io.Reader, path string, stream func(io.Reader, string, func(
 	if errors.As(err, &result.Limits) {
 		return result, nil
 	}
-	if err != nil {
-		return Report{}, err
-	}
-	return result, nil
+	return result, err
 }
 
 var errLong = errors.New("تجاوز طول السطر الحد المسموح")
@@ -183,9 +184,17 @@ func streamLines(r io.Reader, path string, emit func(Finding) bool, rules Lines,
 	}
 
 	s := bufio.NewScanner(r)
+	// لا نعامل آخر سطر مبتور بسبب خطأ قراءة كنص كامل.
+	s.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		return bufio.ScanLines(data, atEOF && s.Err() == nil)
+	})
 	// نبدأ بمخزن صغير للملفات القصيرة دون الاعتماد على الحجم لضبط حد السطر.
 	initial := 32 * 1024
 	if sized, ok := r.(interface{ RemainingBytes() int64 }); ok {
+		// الملفات الصغيرة والمتوسطة تتطلب حجزاً أقل مع استمرار نمو المخزن للأسطر الطويلة.
+		if sized.RemainingBytes() <= 128<<10 {
+			initial = 8 << 10
+		}
 		initial = int(min(int64(initial), max(int64(256), sized.RemainingBytes())))
 	}
 	if sized, ok := r.(interface{ Len() int }); ok {

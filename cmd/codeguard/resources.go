@@ -30,12 +30,9 @@ func (b budget) valid() bool {
 }
 
 func (b budget) start() (context.Context, context.CancelFunc) {
-	// تصف حزمة time دقة مؤقت Windows الحديث بنحو نصف مللي ثانية.
-	// نقرّب الميزانية الأصغر إلى الأسفل كي لا نمنح زمناً زائداً بين نبضتين.
-	duration := b.timeout
-	if runtime.GOOS == "windows" && duration < 500*time.Microsecond {
-		duration = 0
-	}
+	// عدّاد Go على Windows يعبّر عن الزمن بمضاعفات 100 نانوثانية.
+	// لا نقرب المهلة إلى الصفر لمجرد أن جدولة المؤقت أبطأ من ذلك.
+	duration := clockBudget(b.timeout, runtime.GOOS)
 	deadline := time.Now().Add(duration)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	if b.timeout == 0 {
@@ -46,7 +43,7 @@ func (b budget) start() (context.Context, context.CancelFunc) {
 }
 
 func (b budget) engine(e scan.Engine) scan.Engine {
-	if b.decode == detectors.DecodeBytes {
+	if e != nil && b.decode == detectors.DecodeBytes {
 		return e
 	}
 	return detectors.WithBudget(b.decode)
@@ -54,9 +51,10 @@ func (b budget) engine(e scan.Engine) scan.Engine {
 
 // يقرأ بايت تحقق إضافياً عند بلوغ الحد كي لا يُعتبر قطع التدفق نجاحاً.
 type guardedReader struct {
-	ctx  context.Context
-	src  io.Reader
-	left int64
+	ctx       context.Context
+	src       io.Reader
+	left      int64
+	exhausted bool
 }
 
 // قد يتأخر إشعار المؤقت عن الموعد الفعلي عند جدولة قراءة قصيرة.
@@ -78,6 +76,7 @@ func (r *guardedReader) Read(p []byte) (int, error) {
 		var extra [1]byte
 		n, err := r.src.Read(extra[:])
 		if n != 0 {
+			r.exhausted = true
 			return 0, os.ErrInvalid
 		}
 		return 0, err
@@ -90,4 +89,11 @@ func (r *guardedReader) Read(p []byte) (int, error) {
 		r.left -= int64(n)
 	}
 	return n, err
+}
+
+func clockBudget(d time.Duration, system string) time.Duration {
+	if system == "windows" && d < 100*time.Nanosecond {
+		return 0
+	}
+	return d
 }

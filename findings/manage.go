@@ -2,8 +2,11 @@ package findings
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"hash"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -148,7 +151,9 @@ func exceptionIndex(list []Exception, id string, l Location) int {
 }
 
 type collector struct {
-	maxIDs int
+	positionMAC hash.Hash
+	counts      map[string]int
+	maxIDs      int
 	*Report
 	store           *Store
 	seen            map[string]int
@@ -174,6 +179,9 @@ func (c *collector) add(f scan.Finding, source, commit, token string, file int) 
 		}
 		i = len(c.Groups)
 		g := Group{SecretID: id, Status: "observed", Presence: "unknown"}
+		if count := c.counts[id]; count > 1 && id != "" {
+			g.Locations = make([]Location, 0, count)
+		}
 		if id == "" {
 			c.Unidentified++
 			g.Status = "unidentified"
@@ -202,7 +210,7 @@ func (c *collector) add(f scan.Finding, source, commit, token string, file int) 
 	}
 	position := strings.Join([]string{origin, commit, token, f.Fingerprint}, "\x00")
 	loc := Location{Source: source, Commit: commit, File: file, FileToken: token, Line: f.Line,
-		LocationID:     c.store.token("position", []byte(position)),
+		LocationID:     c.positionID(position),
 		Classification: scan.Classification{Rule: f.Rule, Severity: f.Severity, Confidence: f.Confidence}, Evidence: proof.Evidence}
 	loc.LocationStatus = "unknown"
 	if g.Status == "known" && c.comparable {
@@ -331,9 +339,19 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		r.Stats.Bytes = tree.Read
 		r.Stats.Excluded = tree.Excluded
 		excluded = tree.Excluded > tree.Reasons["git"]
+		// نحجز مواضع الهوية مرة واحدة، ولا ننشئ خريطة إضافية للعينات الصغيرة.
+		if len(tree.Findings) >= 256 {
+			c.counts = make(map[string]int)
+			for _, x := range tree.Findings {
+				if x.Proof != nil && (len(c.counts) < o.MaxIdentities || c.counts[x.Proof.ID] != 0) {
+					c.counts[x.Proof.ID]++
+				}
+			}
+		}
 		for _, x := range tree.Findings {
 			c.add(x.Finding, "worktree", "", files[x.File], x.File)
 		}
+		c.counts = nil
 	}
 	if o.Mode != "worktree" {
 		d := gitscan.Defaults()
@@ -412,4 +430,17 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		}
 	}
 	return r, nil
+}
+
+// يستخدم المنسق وحده هذا السياق خلال فحص واحد. لا نعبر به بين المفاتيح أو الفحوص.
+func (c *collector) positionID(position string) string {
+	if c.positionMAC == nil {
+		c.positionMAC = hmac.New(sha256.New, c.store.key[:])
+	}
+	h := c.positionMAC
+	h.Reset()
+	h.Write([]byte("codeguard-v1\x00position\x00"))
+	h.Write([]byte(position))
+	var sum [32]byte
+	return hex.EncodeToString(h.Sum(sum[:0]))
 }

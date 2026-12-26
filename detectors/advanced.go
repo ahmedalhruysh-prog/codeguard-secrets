@@ -280,11 +280,18 @@ var example = regexp.MustCompile(`(?i)example|sample|fixture|mock|dummy|tutorial
 
 // نطابق اسم الحقل المركب كاملاً، فلا تكفي كلمة في تعليق أو في اسم أطول.
 var fixtureField = regexp.MustCompile(`(?i)^(?:(?:const|let|var|export)\s+)?["']?(?:example|sample|mock|fixture|demo|tutorial)[_-]?(?:config(?:uration)?|settings|data|payload|value)["']?\s*[:=]\s*["']?$`)
+
+// نزن هوية البناء الصريحة فقط داخل مسار العشوائية الضعيف، بعد القواعد المتخصصة.
+var buildField = regexp.MustCompile(`(?i)^(?:(?:const|let|var|export)\s+)?["']?(?:build|pipeline|workflow[_-]?run)[_-]?id["']?\s*[:=]\s*["']?$`)
 var plainIdentifier = regexp.MustCompile(`^[A-Za-z0-9]+$`)
 
 // ينطبق الترشيح على قيمة بسيطة كاملة فقط. نحتفظ بالقيم المركبة والأعلى عشوائية.
 func fixtureIdentifier(left, value, right []byte, h float64) bool {
-	if h >= 5 || len(left) == 80 || !fixtureField.Match(bytes.TrimLeft(left, " \t")) || !plainIdentifier.Match(value) {
+	if len(left) == 80 || !plainIdentifier.Match(value) {
+		return false
+	}
+	field := bytes.TrimLeft(left, " \t")
+	if !(h < 5 && fixtureField.Match(field)) && !(len(value) <= 64 && buildField.Match(field)) {
 		return false
 	}
 	if quote := left[len(left)-1]; quote == '"' || quote == '\'' {

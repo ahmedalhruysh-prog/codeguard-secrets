@@ -41,5 +41,5 @@ quality: build
 	python3 scripts/report-memory.py
 	@python3 evaluation/holdout.py > bin/holdout.txt && diff -u evaluation/after.txt bin/holdout.txt
 	@python3 evaluation/challenge.py bin/codeguard > bin/challenge.txt && diff -u evaluation/challenge-after.txt bin/challenge.txt
-	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u performance/regression.txt bin/verification.txt
-	@python3 performance/evaluate.py bin/codeguard > bin/phase8.txt && diff -u performance/eval-after.txt bin/phase8.txt
+	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u performance/review/regression.txt bin/verification.txt
+	@python3 performance/evaluate.py bin/codeguard > bin/phase8.txt && diff -u performance/review/eval.txt bin/phase8.txt

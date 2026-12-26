@@ -48,3 +48,27 @@ func TestBoundaryContinuity(t *testing.T) {
 		t.Fatal("فقدان موضع على حد القراءة أو عند ضم الأسطر")
 	}
 }
+
+func TestReviewEvidence(t *testing.T) {
+	e := Default()
+	id := "Aa1Zb2Yc3Xd4We5Vf6Ug7Th8Si9Rj0QkPlOm"
+	for _, s := range []string{"build_id=" + id, "export PIPELINE_ID=" + id, `{"workflow_run_id":"` + id + `"}`, "pwd='aaaa'", "password=abcde", "password='none'"} {
+		if len(e([]byte(s))) != 0 {
+			t.Error("إشارة ضعيفة في حقل وصفي")
+		}
+	}
+	for _, s := range []string{"build_id=ghp_" + id, "build_id=" + id + ", secret=" + id, "build_id_token=" + id, "password='zzkp'", "password=JJKPW", "build_id=" + id + id, "build_id=" + id + "-suffix"} {
+		if len(e([]byte(s))) == 0 {
+			t.Error("حجب سر بدليل مستقل")
+		}
+	}
+}
+
+func TestPrefilterAlphabet(t *testing.T) {
+	for i := 0; i < 256; i++ {
+		data := bytes.Repeat([]byte{byte(i)}, 16)
+		if !candidate(data) && (len(tokensOf(data, nil)) != 0 || bytes.IndexAny(data, ":=.-Bb<%\\\"'") >= 0) {
+			t.Fatal("فقدان إشارة عند الترشيح")
+		}
+	}
+}

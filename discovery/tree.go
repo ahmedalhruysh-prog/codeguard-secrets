@@ -193,7 +193,7 @@ func (w *walker) flush(n int) {
 				w.Findings = slices.Grow(w.Findings, min(2048, w.MaxFindings)-256)
 			}
 			if len(w.Findings) == 2048 && w.MaxFindings > 2048 {
-				w.Findings = slices.Grow(w.Findings, w.MaxFindings-2048)
+				w.Findings = slices.Grow(w.Findings, min(4096,w.MaxFindings)-2048)
 			}
 			w.Findings = append(w.Findings, Finding{f, j.index})
 		}
