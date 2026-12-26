@@ -85,7 +85,7 @@ for i in range(12):
         pair("credential-assignment","Password",pattern.format(word(13)),pattern.format("REDACTED"),lang)
     pair("credential-assignment","Password",'passphrase="77777777"',"password=System.getenv('NAME')","weak")
     pair("credential-assignment","Password",'password="a4!x"',"password=process.env.TEST_PASSWORD","short")
-    pair("credential-assignment","OAuth","client_secret='"+word(14)+"'", "client_secret=\${CLIENT_SECRET}","reference")
+    pair("credential-assignment","OAuth","client_secret='"+word(14)+"'", r"client_secret=\${CLIENT_SECRET}","reference")
     pair("github-token","GitHub","Bearer gho_"+v,"trace_id="+word(48),"overlap")
     value = "ghp_"+v
     for name,fn in [
