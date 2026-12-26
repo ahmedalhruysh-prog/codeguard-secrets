@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime"
 	"time"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
@@ -29,7 +30,13 @@ func (b budget) valid() bool {
 }
 
 func (b budget) start() (context.Context, context.CancelFunc) {
-	deadline := time.Now().Add(b.timeout)
+	// تصف حزمة time دقة مؤقت Windows الحديث بنحو نصف مللي ثانية.
+	// نقرّب الميزانية الأصغر إلى الأسفل كي لا نمنح زمناً زائداً بين نبضتين.
+	duration := b.timeout
+	if runtime.GOOS == "windows" && duration < 500*time.Microsecond {
+		duration = 0
+	}
+	deadline := time.Now().Add(duration)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	if b.timeout == 0 {
 		return ctx, stop
