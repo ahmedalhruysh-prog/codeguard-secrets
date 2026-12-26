@@ -77,6 +77,7 @@ jobs:
           foreach ($case in @('group') + $cases) {
             $seen = 0
             $count = 10
+            if ($case -eq 'TestReportsPolicyBoundaries') { $count = 50 }
             $pattern = '^' + $case + '$'
             $expected = $count
             if ($case -eq 'group') {
@@ -86,11 +87,19 @@ jobs:
             }
             try {
               $category = 'unknown'
+              $frames = 0
               $arguments = @('-test.v', '-test.timeout=10m', "-test.count=$count", "-test.run=$pattern")
               & $exe @arguments 2>&1 | ForEach-Object {
                 if ($_ -match 'flag provided|invalid value|Usage of|unknown flag') { $category = 'flags' }
                 elseif ($_ -match 'panic:|fatal error:') { $category = 'runtime' }
                 elseif ($_ -match 'exception 0x([0-9a-f]+)') { $category = "os-$($Matches[1])" }
+                if ($_ -match 'nil pointer|index out of range|slice bounds|concurrent map|stack overflow|out of memory|bad pointer|unexpected fault|invalid pointer|access violation|negative WaitGroup|send on closed|invalid memory|interface conversion|unlock of unlocked|runtime: failed|thread exhaustion|invalid argument|throw|unreachable|test timed out') {
+                  Write-Host "::error::$case type=$($Matches[0])"
+                }
+                if ($category -eq 'runtime' -and $frames -lt 16 -and $_ -match '[/\\]([a-zA-Z0-9_]+\.go:\d+)') {
+                  Write-Host "::error::$case frame=$($Matches[1])"
+                  $frames++
+                }
                 if ($_ -match '^=== RUN\s+Test(HistoryArguments|BaselineCLI|Reports|ReportsPolicyBoundaries)$') { $seen++ }
                 if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
                 elseif ($_ -match '^--- FAIL: (Test[A-Za-z]+)') { Write-Host "::error::$case $($Matches[1])" }
