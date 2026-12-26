@@ -61,7 +61,21 @@ jobs:
       - run: go test -count=1 -v ./gitscan
       - run: go test -count=1 -v ./findings
       - run: go test -count=1 ./policy ./reporting ./config
+      - run: go test -count=1 ./detectors ./scan
       - run: go test -count=1 -run "TestHistory|TestBaseline|TestReports" ./cmd/codeguard
+      - name: تشخيص اختبارات الواجهة على ويندوز
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($case in 'TestHistoryArguments','TestBaselineCLI','TestReports','TestReportsPolicyBoundaries') {
+            go test -count=10 -v -run "^$case$" ./cmd/codeguard | ForEach-Object {
+              if ($_ -match '[a-z_]+_test.go:\d+') { Write-Host "::error::$case $($Matches[0])" }
+              elseif ($_ -match '^(--- |ok|FAIL)') { Write-Host $_ }
+            }
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
   merge-regression:
     strategy:
       fail-fast: false

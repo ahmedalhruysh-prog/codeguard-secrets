@@ -11,7 +11,7 @@ func builtins() []Rule {
 		{"firebase-messaging", "high", "aaaa", `\bAAAA[A-Za-z0-9_-]{7,16}:[A-Za-z0-9_-]{64,256}`, 91},
 		{"firebase-key", "medium", "firebase", `(?i)firebase[_-]?(?:api[_-]?)?(?:key|secret|token)["']?\s*[:=]\s*["']?([a-z0-9_-]{16,})`, 72},
 		{"google-api-key", "medium", "aiza", `\bAIza[0-9A-Za-z_-]{35}`, 77},
-		{"google-oauth", "high", "ya29.", `\bya29\.[A-Za-z0-9._-]{16,}`, 90},
+		{"google-oauth", "high", "ya29.", `\bya29\.[A-Za-z0-9._-]{15,}`, 90},
 		{"github-token", "high", "", `\b(?:gh[pousr]_[a-zA-Z0-9]{36,255}|github_pat_[a-zA-Z0-9_]{40,255})\b`, 95},
 		{"gitlab-token", "high", "glpat-", `\bglpat-[a-zA-Z0-9_-]{20,128}`, 95},
 		{"openai-key", "high", "sk-", `\bsk-(?:(?:proj|svcacct|admin)-)?[a-zA-Z0-9_-]{20,256}`, 76},
@@ -28,5 +28,5 @@ func builtins() []Rule {
 }
 
 func assignmentRule() Rule {
-	return Rule{"credential-assignment", "high", "", `(?i)(?:^|[^a-z0-9])(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|pwd|secret|client[_-]?secret|كلمة_المرور|مفتاح_الوصول)["']?\s*:?[:=]\s*["']?([^\s"'\x60,;{}()<>]{5,})`, 60}
+	return Rule{"credential-assignment", "high", "", `(?i)(?:^|[^a-z0-9])(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|pwd|passphrase|secret|client[_-]?secret|كلمة_المرور|مفتاح_الوصول)["']?\s*(?::\s*&?(?:string|str)\s*)?(?::?[:=]|>)\s*["']?([^\s"'\x60,;{}()<>]{4,})`, 60}
 }
