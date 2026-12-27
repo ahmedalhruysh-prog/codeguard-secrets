@@ -1,0 +1,26 @@
+{
+  "commit": "769fde5bc17f6509e7a9947efa8ba2a3c82729ee",
+  "docker": "29.9.2",
+  "platform": "linux/amd64",
+  "go": "1.26.12",
+  "git": "2.56.1",
+  "cpuAffinity": [
+    0,
+    1
+  ],
+  "monitorMs": 5,
+  "rssStopMiB": 1536,
+  "tmpfsMiB": 256,
+  "outputStopMiB": 96,
+  "defaultTimeoutS": 90,
+  "perfTimeoutS": 35,
+  "stressTimeoutS": 45,
+  "hostCPUQuota": 4,
+  "hostRAMGiB": 32,
+  "network": "none",
+  "windowsRun": 52178056227,
+  "kernel": "Linux 6.18.64",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "container": "rootless",
+  "imageId": "sha256:6e804921f4b6dc608b90850f72a9c359bdfb21856878c045af3b286aa4c6df5a"
+}

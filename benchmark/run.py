@@ -23,7 +23,9 @@ def command(tool, group, tuned=False):
         return [tool, "version" if tool in TOOLS[:2] else "--version"]
     if tool == "codeguard":
         return [tool, "git" if history else "scan", *(["--all"] if history else []),
-                *(["--workers","2"] if tuned else []), *(["--max-commits","3000"] if group=="long" else []), "."]
+                *(["--workers","2"] if tuned else []),
+                *(["--max-file-size","2GB","--max-total-size","2GB"] if tuned and group=="huge" else []), *(["--max-files","100000"] if tuned and group=="many" else []),
+                *(["--max-commits","3000"] if group=="long" else []), "."]
     if tool == "gitleaks":
         return [tool, "git" if history else "dir", "--no-banner", "--exit-code=10",
                 "--report-format=json","--report-path=-", *(["--log-opts=--all"] if history else []),
@@ -160,6 +162,9 @@ def main(mode):
     if hashlib.sha256(wire).hexdigest()!=json.loads(Path("/bench/manifest.json").read_text())["labels"]:
         raise ValueError("تغيّرت التصنيفات")
     LABELS=json.loads(wire)
+    if mode=="expanded":
+        execute("codeguard","huge",True,timeout=45)
+        execute("codeguard","many",True,timeout=45)
     if mode=="perf":
         for group in ["startup","clean16","mixed16","clean20","mixed20","clean23","mixed23","dense","history"]:
             tools=TOOLS[:3] if group in GIT else TOOLS

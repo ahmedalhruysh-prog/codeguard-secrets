@@ -6,7 +6,7 @@ umask 077
 mkdir "$LAB/results"
 dest="$LAB/results"
 cp "$LAB/data/labels.json" "$dest/"
-for mode in accuracy perf stress holdout; do
+for mode in accuracy perf stress expanded holdout; do
     ENTRY=run ./docker.sh "$mode" >"$dest/$mode.jsonl"
 done
 for mode in features split scale; do

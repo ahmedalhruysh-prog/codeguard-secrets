@@ -1,0 +1,674 @@
+[
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "checksum",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "object_id",
+  "fp": 465,
+  "tn": 15
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "password",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "public label bearer",
+  "fp": 200,
+  "tn": 0
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "public_nonce",
+  "fp": 453,
+  "tn": 27
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "sha256",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": false,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "checksum",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "object_id",
+  "fp": 465,
+  "tn": 15
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "password",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "public label bearer",
+  "fp": 200,
+  "tn": 0
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "public_nonce",
+  "fp": 453,
+  "tn": 27
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "sha256",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "codeguard",
+  "tuned": true,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "checksum",
+  "fp": 520,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "object_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "password",
+  "fp": 520,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "public label bearer",
+  "fp": 0,
+  "tn": 200
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "public_nonce",
+  "fp": 468,
+  "tn": 12
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "sha256",
+  "fp": 520,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": false,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "checksum",
+  "fp": 520,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "object_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "password",
+  "fp": 520,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "public label bearer",
+  "fp": 0,
+  "tn": 200
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "public_nonce",
+  "fp": 480,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "sha256",
+  "fp": 520,
+  "tn": 0
+ },
+ {
+  "tool": "detect-secrets",
+  "tuned": true,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "checksum",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "object_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "password",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "public label bearer",
+  "fp": 0,
+  "tn": 200
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "public_nonce",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "sha256",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": false,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "checksum",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "object_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "password",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "public label bearer",
+  "fp": 0,
+  "tn": 200
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "public_nonce",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "sha256",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "gitleaks",
+  "tuned": true,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "checksum",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "object_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "password",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "public label bearer",
+  "fp": 0,
+  "tn": 200
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "public_nonce",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "sha256",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": false,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "Example",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "assert",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "build_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "checksum",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "client_id",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "object_id",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "password",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "public label",
+  "fp": 0,
+  "tn": 4800
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "public label bearer",
+  "fp": 0,
+  "tn": 200
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "public_nonce",
+  "fp": 0,
+  "tn": 480
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "sha256",
+  "fp": 0,
+  "tn": 520
+ },
+ {
+  "tool": "trufflehog",
+  "tuned": true,
+  "context": "uuid",
+  "fp": 0,
+  "tn": 480
+ }
+]

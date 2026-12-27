@@ -42,3 +42,14 @@ class TestEvidence(unittest.TestCase):
             for line in file.read_bytes().splitlines():
                 self.assertNotIn(b"ghp_",line)
                 self.assertTrue(set(json.loads(line)).isdisjoint({"Raw","RawV2","Secret","Match","author","email"}))
+
+    def test_supplement(self):
+        rows=read(DATA,"scale")
+        self.assertEqual(len(rows),80)
+        for tool in ["codeguard","gitleaks","trufflehog","detect-secrets"]:
+            self.assertEqual({r["iteration"] for r in rows if r["tool"]==tool},set(range(-10,11))-{0})
+        self.assertEqual(len(read(DATA,"stress")),27)
+        self.assertEqual(len(read(DATA,"split")),8)
+        self.assertEqual(len(read(DATA,"holdout")),8)
+        self.assertEqual(len(read(DATA,"accuracy")),62)
+        self.assertEqual(len(read(DATA,"expanded")),2)

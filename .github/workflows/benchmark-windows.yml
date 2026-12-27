@@ -22,3 +22,11 @@ jobs:
           go-version: '1.26.12'
           cache: false
       - run: python -X utf8 benchmark/windows.py ${{ matrix.tool }}
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - working-directory: benchmark
+        run: python3 -m unittest -v test_metrics test_evidence

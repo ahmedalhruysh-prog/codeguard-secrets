@@ -1,0 +1,4 @@
+{"tool": "codeguard", "sarif": true, "rawSarif": false, "baseline": true}
+{"tool": "gitleaks", "sarif": true, "rawSarif": true, "baseline": false}
+{"tool": "trufflehog", "sarif": true, "rawSarif": false}
+{"tool": "detect-secrets", "baseline": true}
