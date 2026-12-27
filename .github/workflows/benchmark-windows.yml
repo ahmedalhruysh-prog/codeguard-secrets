@@ -1,0 +1,24 @@
+name: توافق أدوات المرحلة التاسعة
+on:
+  push:
+    branches: [benchmark/independent-evaluation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [codeguard, gitleaks, trufflehog, detect-secrets]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - run: python benchmark/windows.py ${{ matrix.tool }}
