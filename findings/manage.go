@@ -2,8 +2,11 @@ package findings
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"hash"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,11 +28,12 @@ type Limits struct {
 	Disabled   []string `json:"disabledRules"`
 }
 type Options struct {
-	Limits               *Limits
-	ExpectedMAC          string
-	Mode                 string
-	Workers, MaxFindings int
-	Allowlist, RuleWide  bool
+	MaxIdentities, MaxObjects, DecodeBytes int
+	Limits                                 *Limits
+	ExpectedMAC                            string
+	Mode                                   string
+	Workers, MaxFindings                   int
+	Allowlist, RuleWide                    bool
 }
 type Exception struct {
 	Fingerprint string `json:"fingerprint,omitempty"`
@@ -147,6 +151,9 @@ func exceptionIndex(list []Exception, id string, l Location) int {
 }
 
 type collector struct {
+	positionMAC hash.Hash
+	counts      map[string]int
+	maxIDs      int
 	*Report
 	store           *Store
 	seen            map[string]int
@@ -165,8 +172,16 @@ func (c *collector) add(f scan.Finding, source, commit, token string, file int) 
 	id := proof.ID
 	i, ok := c.seen[id]
 	if !ok {
+		if c.maxIDs > 0 && len(c.Groups) >= c.maxIDs {
+			c.Complete = false
+			c.Errors["identity"]++
+			return
+		}
 		i = len(c.Groups)
 		g := Group{SecretID: id, Status: "observed", Presence: "unknown"}
+		if count := c.counts[id]; count > 1 && id != "" {
+			g.Locations = make([]Location, 0, count)
+		}
 		if id == "" {
 			c.Unidentified++
 			g.Status = "unidentified"
@@ -195,7 +210,7 @@ func (c *collector) add(f scan.Finding, source, commit, token string, file int) 
 	}
 	position := strings.Join([]string{origin, commit, token, f.Fingerprint}, "\x00")
 	loc := Location{Source: source, Commit: commit, File: file, FileToken: token, Line: f.Line,
-		LocationID:     c.store.token("position", []byte(position)),
+		LocationID:     c.positionID(position),
 		Classification: scan.Classification{Rule: f.Rule, Severity: f.Severity, Confidence: f.Confidence}, Evidence: proof.Evidence}
 	loc.LocationStatus = "unknown"
 	if g.Status == "known" && c.comparable {
@@ -229,6 +244,18 @@ func (c *collector) coverage(source string, complete bool, failures map[string]i
 
 // Run يعتمد على جذر العمل الحالي كي لا تُفسّر أسماء يزوّدها المشروع كمسارات تحكم.
 func (s *Store) Run(ctx context.Context, action string, o Options) (Report, error) {
+	if o.DecodeBytes == 0 {
+		o.DecodeBytes = detectors.DecodeBytes
+	}
+	if o.MaxObjects == 0 {
+		o.MaxObjects = 100000
+	}
+	if o.MaxIdentities == 0 {
+		o.MaxIdentities = scan.MaxFindings
+	}
+	if o.MaxIdentities < 1 || o.MaxIdentities > scan.MaxFindings || o.MaxObjects < 1 || o.MaxObjects > 100000 || o.DecodeBytes < 1 || o.DecodeBytes > detectors.DecodeBytes {
+		return Report{}, invalid
+	}
 	root, err := os.Getwd()
 	if s.root == nil && (action != "scan" || o.Allowlist) {
 		return Report{}, invalid
@@ -255,7 +282,7 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 	}
 	scope := s.token("scope", []byte("detectors-1\x00"+o.Mode+"\x00"+filepath.Clean(root)+"\x00"+rootIdentity))
 	r := Report{Version: "findings-2", Scope: scope, Mode: o.Mode, Complete: true, Errors: map[string]int{}, Groups: []Group{}, Unobserved: []string{}}
-	c := collector{Report: &r, store: s, seen: map[string]int{}}
+	c := collector{maxIDs: o.MaxIdentities, Report: &r, store: s, seen: map[string]int{}}
 	var previous Baseline
 	if o.ExpectedMAC != "" && action != "compare" {
 		return Report{}, invalid
@@ -276,7 +303,7 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		}
 	}
 	coverage := sha256.New()
-	fmt.Fprintf(coverage, "%s/%s/%d/", policyRevision, o.Mode, o.MaxFindings)
+	fmt.Fprintf(coverage, "%s/%s/%d/%d/%d/%d/", policyRevision, o.Mode, o.MaxFindings, o.DecodeBytes, o.MaxIdentities, o.MaxObjects)
 	excluded := false
 	c.comparable = previous.Version == "baseline-2"
 	var disabled []string
@@ -284,7 +311,7 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		disabled = l.Disabled
 		fmt.Fprintf(coverage, "%d/%d/%d/%d/%v/", l.MaxFiles, l.MaxCommits, l.MaxFile, l.MaxTotal, disabled)
 	}
-	engine := detectors.Selected(derive(s.key, "secret", nil), disabled)
+	engine := detectors.SelectedBudget(derive(s.key, "secret", nil), disabled, o.DecodeBytes)
 	fileToken := func(p []byte) string { return s.token("file", p) }
 	if o.Mode != "git" {
 		dir, e := discovery.Open(".")
@@ -312,12 +339,23 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		r.Stats.Bytes = tree.Read
 		r.Stats.Excluded = tree.Excluded
 		excluded = tree.Excluded > tree.Reasons["git"]
+		// نحجز مواضع الهوية مرة واحدة، ولا ننشئ خريطة إضافية للعينات الصغيرة.
+		if len(tree.Findings) >= 256 {
+			c.counts = make(map[string]int)
+			for _, x := range tree.Findings {
+				if x.Proof != nil && (len(c.counts) < o.MaxIdentities || c.counts[x.Proof.ID] != 0) {
+					c.counts[x.Proof.ID]++
+				}
+			}
+		}
 		for _, x := range tree.Findings {
 			c.add(x.Finding, "worktree", "", files[x.File], x.File)
 		}
+		c.counts = nil
 	}
 	if o.Mode != "worktree" {
 		d := gitscan.Defaults()
+		d.MaxObjects = o.MaxObjects
 		if l := o.Limits; l != nil {
 			d.MaxCommits = l.MaxCommits
 			d.MaxFile = l.MaxFile
@@ -392,4 +430,17 @@ func (s *Store) Run(ctx context.Context, action string, o Options) (Report, erro
 		}
 	}
 	return r, nil
+}
+
+// يستخدم المنسق وحده هذا السياق خلال فحص واحد. لا نعبر به بين المفاتيح أو الفحوص.
+func (c *collector) positionID(position string) string {
+	if c.positionMAC == nil {
+		c.positionMAC = hmac.New(sha256.New, c.store.key[:])
+	}
+	h := c.positionMAC
+	h.Reset()
+	h.Write([]byte("codeguard-v1\x00position\x00"))
+	h.Write([]byte(position))
+	var sum [32]byte
+	return hex.EncodeToString(h.Sum(sum[:0]))
 }

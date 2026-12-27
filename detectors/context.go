@@ -34,7 +34,13 @@ func shortOK(line, left []byte, s, e int) bool {
 		if mixedShort.Match(value) || len(value) >= 5 && mixedCase.Match(value) {
 			return true
 		}
-		return len(value) >= 6 && e == len(line) && standalonePassword.Match(line[:s]) && plainIdentifier.Match(value) && Entropy(value) >= 2.5
+		if e != len(line) || !standalonePassword.Match(line[:s]) || !plainIdentifier.Match(value) {
+			return false
+		}
+		if len(value) == 5 {
+			return variedLiteral(value)
+		}
+		return len(value) >= 6 && Entropy(value) >= 2.5
 	}
 	if len(value) >= 6 {
 		return true
@@ -46,6 +52,9 @@ func shortOK(line, left []byte, s, e int) bool {
 		return true
 	}
 	// لا نعد تسلسلاً أبجدياً بسيطاً قصيراً دليلاً كافياً.
+	if len(value) == 4 {
+		return !shortReference.Match(value) && variedLiteral(value)
+	}
 	if len(value) < 5 || Entropy(value) < 1.8 {
 		return false
 	}
@@ -66,4 +75,21 @@ var standalonePassword = regexp.MustCompile(`(?i)^\s*(?:password|passwd|pwd|pass
 
 func sessionTransport(left []byte) bool {
 	return cookieHeader.Match(left[max(0, len(left)-512):])
+}
+
+// قرينة إضافية للنصوص القصيرة شديدة الالتباس، لا تُستخدم وحدها خارج حقل كلمة مرور.
+func variedLiteral(v []byte) bool {
+	ascending, descending := true, true
+	repeats := 0
+	for i := 1; i < len(v); i++ {
+		if bytes.IndexByte(v[:i], v[i]) >= 0 {
+			repeats++
+			if repeats > 1 {
+				return false
+			}
+		}
+		ascending = ascending && v[i] == v[i-1]+1
+		descending = descending && v[i]+1 == v[i-1]
+	}
+	return !ascending && !descending
 }

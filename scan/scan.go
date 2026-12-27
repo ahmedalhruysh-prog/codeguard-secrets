@@ -4,11 +4,13 @@ package scan
 import (
 	"bufio"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -94,8 +96,16 @@ func publicPath(path string) bool {
 
 // البصمة تصف الموضع فقط. لا تستقبل محتوى السطر أو قيمة السر.
 func fingerprint(path, rule string, line int) string {
-	data := fmt.Sprintf("codeguard-location-v1\x00%s\x00%s\x00%d", path, rule, line)
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
+	var buf [160]byte
+	data := append(buf[:0], "codeguard-location-v1\x00"...)
+	data = append(data, path...)
+	data = append(data, 0)
+	data = append(data, rule...)
+	data = strconv.AppendInt(append(data, 0), int64(line), 10)
+	sum := sha256.Sum256(data)
+	var dst [64]byte
+	hex.Encode(dst[:], sum[:])
+	return string(dst[:])
 }
 
 // يستقبل المحلل سطراً مستعاراً ويعيد بيانات وصفية فقط.
@@ -115,9 +125,21 @@ func (a Analyzer) ScanSource(r io.Reader, path string) (Report, error) {
 }
 
 func collect(r io.Reader, path string, stream func(io.Reader, string, func(Finding) bool) error) (Report, error) {
+	result, err := CollectLimit(r, path, stream, MaxFindings)
+	if err != nil {
+		return Report{}, err
+	}
+	return result, nil
+}
+
+// CollectLimit يوقف مولد النتائج بمجرد إثبات تجاوز العدد المطلوب.
+func CollectLimit(r io.Reader, path string, stream func(io.Reader, string, func(Finding) bool) error, limit int) (Report, error) {
+	if limit < 1 || limit > MaxFindings {
+		return Report{}, ErrLimit
+	}
 	result := Report{Version: "2", Findings: []Finding{}}
 	err := stream(r, path, func(f Finding) bool {
-		if len(result.Findings) >= MaxFindings {
+		if len(result.Findings) >= limit {
 			return false
 		}
 		result.Findings = append(result.Findings, f)
@@ -126,10 +148,7 @@ func collect(r io.Reader, path string, stream func(io.Reader, string, func(Findi
 	if errors.As(err, &result.Limits) {
 		return result, nil
 	}
-	if err != nil {
-		return Report{}, err
-	}
-	return result, nil
+	return result, err
 }
 
 var errLong = errors.New("تجاوز طول السطر الحد المسموح")
@@ -165,10 +184,21 @@ func streamLines(r io.Reader, path string, emit func(Finding) bool, rules Lines,
 	}
 
 	s := bufio.NewScanner(r)
+	// لا نعامل آخر سطر مبتور بسبب خطأ قراءة كنص كامل.
+	s.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		return bufio.ScanLines(data, atEOF && s.Err() == nil)
+	})
 	// نبدأ بمخزن صغير للملفات القصيرة دون الاعتماد على الحجم لضبط حد السطر.
 	initial := 32 * 1024
 	if sized, ok := r.(interface{ RemainingBytes() int64 }); ok {
+		// الملفات الصغيرة والمتوسطة تتطلب حجزاً أقل مع استمرار نمو المخزن للأسطر الطويلة.
+		if sized.RemainingBytes() <= 128<<10 {
+			initial = 8 << 10
+		}
 		initial = int(min(int64(initial), max(int64(256), sized.RemainingBytes())))
+	}
+	if sized, ok := r.(interface{ Len() int }); ok {
+		initial = max(256, min(initial-1, sized.Len())+1)
 	}
 	s.Buffer(make([]byte, initial), MaxLine+2)
 	process := func(line []byte, n int) error {

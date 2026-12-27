@@ -19,7 +19,7 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/policy"
 )
 
-const Version = "0.7.0"
+const Version = "0.8.0"
 const MaxOutput = 32 << 20
 
 type counts map[string]int
@@ -92,7 +92,11 @@ func project(r findings.Report, c config.Settings, d time.Duration) (document, e
 	if !c.SummaryOnly {
 		rows = make([]Row, 0, r.Occurrences)
 	}
-	files := map[string]int{}
+	type fileID struct {
+		commit string
+		file   int
+	}
+	files := map[fileID]int{}
 	total := 0
 	for i, g := range r.Groups {
 		if !valid(g.Presence, "unknown current historical") || !valid(g.Status, "new known observed unidentified") {
@@ -110,7 +114,7 @@ func project(r findings.Report, c config.Settings, d time.Duration) (document, e
 			if c.SummaryOnly {
 				continue
 			}
-			key := fmt.Sprintf("%s:%d", l.Commit, l.File)
+			key := fileID{l.Commit, l.File}
 			if files[key] == 0 {
 				files[key] = len(files) + 1
 			}
@@ -124,10 +128,17 @@ func project(r findings.Report, c config.Settings, d time.Duration) (document, e
 	return document{s, rows}, nil
 }
 
-type bounded struct{ buf bytes.Buffer }
+type bounded struct {
+	buf   bytes.Buffer
+	limit int
+}
 
 func (b *bounded) Write(p []byte) (int, error) {
-	if len(p) > MaxOutput-b.buf.Len() {
+	limit := b.limit
+	if limit == 0 {
+		limit = MaxOutput
+	}
+	if len(p) > limit-b.buf.Len() {
 		return 0, config.Invalid
 	}
 	return b.buf.Write(p)
@@ -135,11 +146,32 @@ func (b *bounded) Write(p []byte) (int, error) {
 
 // نكمل الترميز ضمن حد ثابت قبل إرسال أي بايت للمستهلك.
 func Write(out io.Writer, r findings.Report, c config.Settings, d time.Duration) (int, error) {
+	return WriteLimit(out, r, c, d, MaxOutput)
+}
+
+// WriteLimit لا يرسل تقريراً مبتوراً إذا تجاوزت الصيغة المختارة الميزانية.
+func WriteLimit(out io.Writer, r findings.Report, c config.Settings, d time.Duration, limit int) (int, error) {
+	if limit < 1 || limit > MaxOutput {
+		return 3, config.Invalid
+	}
 	doc, e := project(r, c, d)
 	if e != nil {
 		return 3, e
 	}
-	b := new(bounded)
+	b := &bounded{limit: limit}
+	// تقدير أولي من أحجام الصفوف المقاسة لتقليل نسخ المخزن، ويبقى حد الكتابة مستقلاً.
+	if len(doc.Rows) >= 128 {
+		perRow := 104
+		switch c.Format {
+		case "sarif":
+			perRow = 576
+		case "html":
+			perRow = 208
+		case "json":
+			perRow = 224
+		}
+		b.buf.Grow(min(limit, perRow*len(doc.Rows)+4096))
+	}
 	switch c.Format {
 	case "json":
 		e = json.NewEncoder(b).Encode(doc)

@@ -161,6 +161,8 @@ type location struct {
 }
 
 type walk struct {
+	currentRoot, lastRoot string
+	previous              []location
 	repo
 	*Report
 	opts          Options
@@ -202,6 +204,7 @@ func (w *walk) flush() error {
 			w.Findings = append(w.Findings, Finding{Commit: p.id, File: p.number, Finding: hit, FileToken: p.token})
 		}
 	}
+	clear(w.pending)
 	w.pending = w.pending[:0]
 	if full {
 		if w.Errors["findings"] == 0 {
@@ -216,8 +219,32 @@ func (w *walk) tree(id string) error {
 	if err := w.verify(id, "commit"); err != nil {
 		return err
 	}
+	// نعيد استعمال آخر شجرة صغيرة سليمة فقط، ولا نحتفظ بالمسارات أو محتوى الملفات.
+	// يبقى التحقق من كل التزام ومن هويّة الشجرة سابقاً لإعادة الاستعمال.
+	if w.currentRoot != "" && w.currentRoot == w.lastRoot {
+		for _, p := range w.previous {
+			if w.ctx.Err() != nil {
+				return invalid
+			}
+			if w.Entries >= 1_000_000 {
+				w.fail("entries")
+				return stop
+			}
+			w.Entries++
+			p.id = id
+			p.first = false
+			if err := w.queue(p); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	clear(w.previous)
+	w.previous = w.previous[:0]
+	w.lastRoot = ""
+	eligible := true
 	number := 0
-	return w.stream([]string{"ls-tree", "-rltz", id, "--"}, func(b *bufio.Reader) error {
+	err := w.stream([]string{"ls-tree", "-rltz", id, "--"}, func(b *bufio.Reader) error {
 		for {
 			row, err := b.ReadSlice(0)
 			if err == io.EOF && len(row) == 0 {
@@ -243,17 +270,19 @@ func (w *walk) tree(id string) error {
 			number++
 			w.Entries++
 			if item.skip != "" {
+				eligible = false
 				w.Excluded[item.skip]++
 				continue
 			}
 			if item.size > w.opts.MaxFile {
+				eligible = false
 				w.Excluded["size"]++
 				w.fail("size")
 				continue
 			}
 			j, ok := w.cache[item.id]
 			if !ok {
-				if len(w.cache) >= 100000 {
+				if len(w.cache) >= w.opts.MaxObjects {
 					w.fail("objects")
 					return stop
 				}
@@ -273,20 +302,38 @@ func (w *walk) tree(id string) error {
 				_, path, _ := bytes.Cut(row[:len(row)-1], []byte{'\t'})
 				token = w.opts.FileToken(path)
 			}
-			w.pending = append(w.pending, location{token, id, number, j, !ok})
-			if len(w.pending) >= 8 {
-				if err := w.flush(); err != nil {
-					return err
-				}
+			p := location{token, id, number, j, !ok}
+			if eligible && number <= min(2048, w.opts.MaxObjects) {
+				w.previous = append(w.previous, p)
+			} else {
+				eligible = false
+			}
+			if err := w.queue(p); err != nil {
+				return err
 			}
 		}
 	})
+	if err == nil && eligible {
+		w.lastRoot = w.currentRoot
+	}
+	return err
+}
+
+func (w *walk) queue(p location) error {
+	w.pending = append(w.pending, p)
+	if len(w.pending) >= 8 {
+		return w.flush()
+	}
+	return nil
 }
 
 // Scan يفحص الملفات المتعقبة فقط. يجب أن يكون المحرك آمناً للاستعمال المتزامن.
 func Scan(ctx context.Context, root string, e Engine, o Options) (out Report) {
 	start := time.Now()
 	out = Report{Version: "git-1", Complete: true, Errors: map[string]int{}, Excluded: map[string]int{}, Findings: []Finding{}}
+	if o.MaxObjects == 0 {
+		o.MaxObjects = 100000
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	defer func() {

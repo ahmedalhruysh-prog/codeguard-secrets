@@ -32,7 +32,7 @@ var identifier = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 func New(extra ...Rule) (scan.Analyzer, error) {
 	var key [32]byte
 	rand.Read(key[:])
-	return compile(key, false, nil, extra...)
+	return compile(key, false, DecodeBytes, nil, extra...)
 }
 
 // Managed يتلقى مفتاحاً مشتقاً مخصصاً للمقارنة فقط، ولا يصدّر القيم.
@@ -51,14 +51,34 @@ func RuleIDs() []string {
 
 // نطبّق اختيار القواعد قبل المفاضلة كي لا تحجب قاعدة معطّلة دليلاً آخر.
 func Selected(key [32]byte, disabled []string) scan.Analyzer {
-	a, err := compile(key, true, slices.Clone(disabled))
+	return SelectedBudget(key, disabled, DecodeBytes)
+}
+
+// DecodeBytes أقصى ميزانية مشتركة لكل سطر.
+const DecodeBytes = decodeBudget
+
+func WithBudget(limit int) scan.Analyzer {
+	var key [32]byte
+	rand.Read(key[:])
+	a, err := compile(key, false, limit, nil)
+	if err != nil {
+		panic("ميزانية فك غير صالحة")
+	}
+	return a
+}
+
+func SelectedBudget(key [32]byte, disabled []string, limit int) scan.Analyzer {
+	a, err := compile(key, true, limit, slices.Clone(disabled))
 	if err != nil {
 		panic("خطأ في قواعد الكشف")
 	}
 	return a
 }
 
-func compile(key [32]byte, managed bool, disabled []string, extra ...Rule) (scan.Analyzer, error) {
+func compile(key [32]byte, managed bool, limit int, disabled []string, extra ...Rule) (scan.Analyzer, error) {
+	if limit < 1 || limit > DecodeBytes {
+		return nil, errors.New("ميزانية فك غير صالحة")
+	}
 	var rules []compiled
 	seen := map[string]bool{"high-entropy": true}
 	for _, r := range append(append(slices.Clone(extra), catalog()...), assignmentRule()) {
@@ -80,10 +100,10 @@ func compile(key [32]byte, managed bool, disabled []string, extra ...Rule) (scan
 	}
 	omit := omissions{assignment: slices.Contains(disabled, assignmentRule().ID), entropy: slices.Contains(disabled, "high-entropy"), google: slices.Contains(disabled, "google-api-key"), firebase: slices.Contains(disabled, "firebase-key")}
 	return func(line []byte) []scan.Match {
-		if len(line) < 8 && len(extra) == 0 {
+		if len(extra) == 0 && (len(line) < 8 || !candidate(line)) {
 			return nil
 		}
-		a := analysis{omit: omit, managed: managed, key: &key, custom: len(extra), rules: rules, budget: decodeBudget, attempts: 32}
+		a := analysis{omit: omit, managed: managed, key: &key, custom: len(extra), rules: rules, budget: limit, attempts: 32}
 		a.inspect(line, 0)
 		if a.limits != 0 {
 			a.matches = append(a.matches, scan.Match{Limits: a.limits})
@@ -127,6 +147,8 @@ type analysis struct {
 	frames           int
 	key              *[32]byte
 	seen             map[slot]winner
+	first            slot
+	firstWinner      winner
 	limits           scan.Limits
 	custom           int
 	rules            []compiled
@@ -191,12 +213,19 @@ func (a *analysis) addTag(id, severity string, score int, tag [32]byte, custom b
 	pos := slot{tag: tag}
 	if a.managed {
 		pos.frame, pos.offset = frame, offset
+	}
+	// الحالة الأكثر شيوعاً موضع واحد، فلا ننشئ جدولاً إلا عند ظهور موضع آخر.
+	prior, ok := a.firstWinner, len(a.matches) > 0 && a.first == pos
+	if !ok && a.seen != nil {
+		prior, ok = a.seen[pos]
+	}
+	if a.managed {
 		proof := &scan.Proof{}
 		// الترويسة وحدها لا تعرّف مادة مفتاح خاص.
 		if id != "private-key" && id != "ssh-private-key" {
 			proof.ID = hex.EncodeToString(tag[:])
 		}
-		if prior, ok := a.seen[pos]; ok {
+		if ok {
 			proof = a.matches[prior.index].Proof
 			for _, evidence := range proof.Evidence {
 				if evidence.Rule == id && evidence.Confidence == confidence && evidence.Severity == severity {
@@ -207,19 +236,26 @@ func (a *analysis) addTag(id, severity string, score int, tag [32]byte, custom b
 		proof.Evidence = append(proof.Evidence, scan.Classification{Rule: id, Severity: severity, Confidence: confidence})
 		hit.Proof = proof
 	}
-	if prior, ok := a.seen[pos]; ok {
+	if ok {
 		if best.rank < prior.rank || best.rank == prior.rank && (score < prior.score || score == prior.score && id >= a.matches[prior.index].Rule) {
 			return
 		}
 		best.index = prior.index
 		a.matches[best.index] = hit
 	} else {
-		if a.seen == nil {
-			a.seen = make(map[slot]winner)
+		if len(a.matches) == 0 {
+			a.first = pos
 		}
 		a.matches = append(a.matches, hit)
 	}
-	a.seen[pos] = best
+	if pos == a.first {
+		a.firstWinner = best
+	} else {
+		if a.seen == nil {
+			a.seen = make(map[slot]winner)
+		}
+		a.seen[pos] = best
+	}
 }
 
 type span struct{ start, end int }
@@ -244,11 +280,18 @@ var example = regexp.MustCompile(`(?i)example|sample|fixture|mock|dummy|tutorial
 
 // نطابق اسم الحقل المركب كاملاً، فلا تكفي كلمة في تعليق أو في اسم أطول.
 var fixtureField = regexp.MustCompile(`(?i)^(?:(?:const|let|var|export)\s+)?["']?(?:example|sample|mock|fixture|demo|tutorial)[_-]?(?:config(?:uration)?|settings|data|payload|value)["']?\s*[:=]\s*["']?$`)
+
+// نزن هوية البناء الصريحة فقط داخل مسار العشوائية الضعيف، بعد القواعد المتخصصة.
+var buildField = regexp.MustCompile(`(?i)^(?:(?:const|let|var|export)\s+)?["']?(?:build|pipeline|workflow[_-]?run)[_-]?id["']?\s*[:=]\s*["']?$`)
 var plainIdentifier = regexp.MustCompile(`^[A-Za-z0-9]+$`)
 
 // ينطبق الترشيح على قيمة بسيطة كاملة فقط. نحتفظ بالقيم المركبة والأعلى عشوائية.
 func fixtureIdentifier(left, value, right []byte, h float64) bool {
-	if h >= 5 || len(left) == 80 || !fixtureField.Match(bytes.TrimLeft(left, " \t")) || !plainIdentifier.Match(value) {
+	if len(left) == 80 || !plainIdentifier.Match(value) {
+		return false
+	}
+	field := bytes.TrimLeft(left, " \t")
+	if !(h < 5 && fixtureField.Match(field)) && !(len(value) <= 64 && buildField.Match(field)) {
 		return false
 	}
 	if quote := left[len(left)-1]; quote == '"' || quote == '\'' {
@@ -262,8 +305,7 @@ func fixtureIdentifier(left, value, right []byte, h float64) bool {
 }
 
 // نحصر جهد تحليل الرموز في أول 64 مرشحاً لكل طبقة.
-func tokensOf(line []byte) []span {
-	var out []span
+func tokensOf(line []byte, out []span) []span {
 	start := 0
 	for i := 0; i <= len(line); i++ {
 		if i < len(line) {
@@ -300,7 +342,17 @@ func contextScore(left []byte, score int) int {
 	return min(score, 100)
 }
 
-func (a *analysis) limitedMatches(re *regexp.Regexp, line []byte) [][]int {
+func (a *analysis) limitedMatches(re *regexp.Regexp, line []byte, one *[1][]int) [][]int {
+	// لا نحتاج قائمة نتائج عندما تنتهي أول مطابقة عند نهاية السطر.
+	first := re.FindSubmatchIndex(line)
+	if first == nil {
+		return nil
+	}
+	if first[1] == len(line) {
+		one[0] = first
+		return one[:]
+	}
+
 	hits := re.FindAllSubmatchIndex(line, 65)
 	if len(hits) > 64 {
 		a.limits |= scan.MatchLimit
@@ -442,7 +494,8 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 		}
 		return i
 	}
-	tokens := tokensOf(line)
+	var local [4]span
+	tokens := tokensOf(line, local[:0])
 	if len(tokens) > 64 {
 		a.limits |= scan.MatchLimit
 		tokens = tokens[:64]
@@ -451,7 +504,9 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 		return false
 	}
 	lower := bytes.ToLower(line)
-	var covered []span
+	var single [1][]int
+	var spans [4]span
+	covered := spans[:0]
 	accepted := false
 	// نعطي القاعدة المتخصصة الأولوية على الإسناد العام والإنتروبيا.
 	for index, rule := range a.rules[:len(a.rules)-1] {
@@ -459,7 +514,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 			continue
 		}
 
-		for _, idx := range a.limitedMatches(rule.re, line) {
+		for _, idx := range a.limitedMatches(rule.re, line, &single) {
 			s, e := idx[0], idx[1]
 			if len(idx) == 4 {
 				s, e = idx[2], idx[3]
@@ -533,7 +588,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 	}
 	generic := a.rules[len(a.rules)-1]
 	if !a.omit.assignment && bytes.IndexAny(line, ":=<") >= 0 {
-		for _, idx := range a.limitedMatches(generic.re, line) {
+		for _, idx := range a.limitedMatches(generic.re, line, &single) {
 			s, e := idx[2], idx[3]
 			if overlaps(covered, s, e) {
 				continue

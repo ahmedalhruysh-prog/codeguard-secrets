@@ -1,13 +1,13 @@
 package main
 
 import (
-	"context"
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"os"
-	"os/signal"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/findings"
 )
@@ -25,6 +25,7 @@ func baseline(args []string, out, diag io.Writer) int {
 	}
 	f := flag.NewFlagSet("baseline", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
+	bgt := bindBudget(f)
 	path := f.String("store", "", "")
 	action := args[0]
 	var o findings.Options
@@ -50,7 +51,9 @@ func baseline(args []string, out, diag io.Writer) int {
 	default:
 		return fail()
 	}
-	if f.Parse(args[1:]) != nil || *path == "" || f.NArg() > 1 || f.NArg() == 1 && f.Arg(0) != "." {
+	ids := f.Int("max-identities", 10000, "")
+	objects := f.Int("max-objects", 100000, "")
+	if f.Parse(args[1:]) != nil || !bgt.valid() || *ids < 1 || *ids > 10000 || *objects < 1 || *objects > 100000 || *path == "" || f.NArg() > 1 || f.NArg() == 1 && f.Arg(0) != "." {
 		return fail()
 	}
 	if action == "init" {
@@ -79,10 +82,13 @@ func baseline(args []string, out, diag io.Writer) int {
 		}
 		return 0
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	o.MaxIdentities = *ids
+	o.MaxObjects = *objects
+	o.DecodeBytes = bgt.decode
+	ctx, stop := bgt.start()
 	defer stop()
 	report, err := store.Run(ctx, action, o)
-	if err != nil || json.NewEncoder(out).Encode(report) != nil {
+	if err != nil || writeManaged(out, report) != nil {
 		return fail()
 	}
 	if !report.Complete {
@@ -93,4 +99,77 @@ func baseline(args []string, out, diag io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// نحدّ ذاكرة الترميز بمقطع من المواضع حتى لو تكررت هوية واحدة آلاف المرات.
+// يتحقق الاختبار من تطابق البايتات مع الترميز السابق.
+func writeManaged(out io.Writer, r findings.Report) error {
+	groups := r.Groups
+	if len(groups) == 0 {
+		return json.NewEncoder(out).Encode(r)
+	}
+	r.Groups = nil
+	header, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	prefix, ok := bytes.CutSuffix(header, []byte(`"groups":null}`))
+	if !ok {
+		return errors.New("بنية التقرير غير متوافقة")
+	}
+	w := bufio.NewWriterSize(out, 32768)
+	// نستعمل مخزناً محلياً واحداً لبيانات التقرير المحجوبة فقط.
+	var scratch bytes.Buffer
+	encoder := json.NewEncoder(&scratch)
+	encode := func(v any) ([]byte, error) {
+		scratch.Reset()
+		if err := encoder.Encode(v); err != nil {
+			return nil, err
+		}
+		return bytes.TrimSuffix(scratch.Bytes(), []byte{'\n'}), nil
+	}
+	w.Write(prefix)
+	w.WriteString(`"groups":[`)
+	for i, g := range groups {
+		if i > 0 {
+			w.WriteByte(',')
+		}
+		if len(g.Locations) <= 64 {
+			b, e := encode(g)
+			if e != nil {
+				return e
+			}
+			if _, e = w.Write(b); e != nil {
+				return e
+			}
+			continue
+		}
+		locations := g.Locations
+		g.Locations = nil
+		b, e := encode(g)
+		if e != nil {
+			return e
+		}
+		h, ok := bytes.CutSuffix(b, []byte(`"locations":null}`))
+		if !ok {
+			return errors.New("بنية المواضع غير متوافقة")
+		}
+		w.Write(h)
+		w.WriteString(`"locations":[`)
+		for offset := 0; offset < len(locations); offset += 64 {
+			if offset != 0 {
+				w.WriteByte(',')
+			}
+			chunk, e := encode(locations[offset:min(offset+64, len(locations))])
+			if e != nil {
+				return e
+			}
+			if _, e = w.Write(chunk[1 : len(chunk)-1]); e != nil {
+				return e
+			}
+		}
+		w.WriteString("]}")
+	}
+	w.WriteString("]}\n")
+	return w.Flush()
 }

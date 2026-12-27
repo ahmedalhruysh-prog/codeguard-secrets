@@ -1,0 +1,106 @@
+advanced
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Positive-4         	  115903	     11608 ns/op	   4.14 MB/s	    1864 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4          	   74846	     17526 ns/op	   3.65 MB/s	    2011 B/op	      19 allocs/op
+BenchmarkAdvanced/Clean-4            	 7064611	       153.2 ns/op	 254.64 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Mixed-4            	      55	  21260406 ns/op	  64.01 MB/s	 2527968 B/op	   22556 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 8693058	       151.9 ns/op	 256.69 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	   94656	     11290 ns/op	   4.25 MB/s	    1862 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   74908	     17565 ns/op	   3.64 MB/s	    2010 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      64	  21821922 ns/op	  62.36 MB/s	 2523129 B/op	   22555 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 8611879	       142.3 ns/op	 274.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	  104784	     11992 ns/op	   4.00 MB/s	    1867 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   66057	     17906 ns/op	   3.57 MB/s	    2012 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      61	  19525724 ns/op	  69.70 MB/s	 2523904 B/op	   22555 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 7308793	       155.4 ns/op	 250.95 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	   84240	     11890 ns/op	   4.04 MB/s	    1864 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   59840	     17665 ns/op	   3.62 MB/s	    2010 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      50	  20707101 ns/op	  65.72 MB/s	 2527934 B/op	   22558 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 6512950	       160.4 ns/op	 243.21 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	   97227	     11460 ns/op	   4.19 MB/s	    1868 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   62251	     21858 ns/op	   2.93 MB/s	    2011 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      62	  20792306 ns/op	  65.45 MB/s	 2525266 B/op	   22556 allocs/op
+all
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/cmd/codeguard
+BenchmarkBaselineWire-4   	     170	   1532157 ns/op	   25115 B/op	       3 allocs/op
+BenchmarkBaselineWire-4   	     183	   1618617 ns/op	   23185 B/op	       1 allocs/op
+BenchmarkBaselineWire-4   	     180	   1730203 ns/op	   46873 B/op	       1 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/detectors
+BenchmarkAdvanced/Clean-4         	 2174374	       136.0 ns/op	 286.76 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 2124554	       143.4 ns/op	 272.06 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Clean-4         	 2293814	       136.0 ns/op	 286.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAdvanced/Positive-4      	   29164	      9649 ns/op	   4.97 MB/s	    1867 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	   28681	     10031 ns/op	   4.78 MB/s	    1865 B/op	      15 allocs/op
+BenchmarkAdvanced/Positive-4      	   29566	      9813 ns/op	   4.89 MB/s	    1867 B/op	      15 allocs/op
+BenchmarkAdvanced/Encoded-4       	   19554	     15274 ns/op	   4.19 MB/s	    2011 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   19616	     15866 ns/op	   4.03 MB/s	    2013 B/op	      19 allocs/op
+BenchmarkAdvanced/Encoded-4       	   18531	     19521 ns/op	   3.28 MB/s	    2018 B/op	      19 allocs/op
+BenchmarkAdvanced/Mixed-4         	      15	  19292244 ns/op	  70.54 MB/s	 2525254 B/op	   22557 allocs/op
+BenchmarkAdvanced/Mixed-4         	      14	  21143400 ns/op	  64.37 MB/s	 2522189 B/op	   22556 allocs/op
+BenchmarkAdvanced/Mixed-4         	      12	  22797041 ns/op	  59.70 MB/s	 2520739 B/op	   22556 allocs/op
+BenchmarkAssignment-4             	44134236	         6.673 ns/op	3746.57 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAssignment-4             	41778207	         6.646 ns/op	3761.87 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAssignment-4             	38008650	         7.075 ns/op	3533.34 MB/s	       0 B/op	       0 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/discovery
+BenchmarkDirectory-4   	      13	  25954817 ns/op	 4640577 B/op	   36960 allocs/op
+BenchmarkDirectory-4   	      12	  23887280 ns/op	 4629605 B/op	   36957 allocs/op
+BenchmarkDirectory-4   	      13	  22700246 ns/op	 4641339 B/op	   36956 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/findings
+BenchmarkGroup-4   	    3002	     98869 ns/op	  134791 B/op	    1299 allocs/op
+BenchmarkGroup-4   	    2654	    106498 ns/op	  134789 B/op	    1299 allocs/op
+BenchmarkGroup-4   	    2792	    111269 ns/op	  134788 B/op	    1299 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/gitscan
+BenchmarkHistory-4   	      10	  36678397 ns/op	  38.17 MB/s	 1296541 B/op	    3634 allocs/op
+BenchmarkHistory-4   	      10	  27740349 ns/op	  50.47 MB/s	 1286392 B/op	    3613 allocs/op
+BenchmarkHistory-4   	       9	  30097094 ns/op	  46.52 MB/s	 1292030 B/op	    3615 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/reporting
+BenchmarkRender/json-4         	      55	   4820253 ns/op	    810834 bytes/report	 1635125 B/op	    4094 allocs/op
+BenchmarkRender/json-4         	      75	   4250174 ns/op	    810834 bytes/report	 1635490 B/op	    4084 allocs/op
+BenchmarkRender/json-4         	      66	   4417147 ns/op	    810834 bytes/report	 1600053 B/op	    4083 allocs/op
+BenchmarkRender/sarif-4        	      36	  12407573 ns/op	   2037873 bytes/report	 7028193 B/op	   12137 allocs/op
+BenchmarkRender/sarif-4        	      28	   9559488 ns/op	   2037873 bytes/report	 7043396 B/op	   12127 allocs/op
+BenchmarkRender/sarif-4        	      33	  10017573 ns/op	   2037873 bytes/report	 7032961 B/op	   12129 allocs/op
+BenchmarkRender/csv-4          	      80	   3725200 ns/op	    367069 bytes/report	 1703954 B/op	   11896 allocs/op
+BenchmarkRender/csv-4          	      73	   3702644 ns/op	    367069 bytes/report	 1704457 B/op	   11896 allocs/op
+BenchmarkRender/csv-4          	      80	   4066830 ns/op	    367069 bytes/report	 1703884 B/op	   11896 allocs/op
+BenchmarkRender/html-4         	       6	  43180595 ns/op	    715675 bytes/report	 8438360 B/op	  279887 allocs/op
+BenchmarkRender/html-4         	       7	  51258798 ns/op	    715675 bytes/report	 8419057 B/op	  279864 allocs/op
+BenchmarkRender/html-4         	       7	  41513014 ns/op	    715675 bytes/report	 8419054 B/op	  279863 allocs/op
+BenchmarkRender/text-4         	      74	   3925761 ns/op	    327198 bytes/report	 1918117 B/op	   39606 allocs/op
+BenchmarkRender/text-4         	      67	   4438292 ns/op	    327198 bytes/report	 1918612 B/op	   39606 allocs/op
+BenchmarkRender/text-4         	      72	   4085049 ns/op	    327198 bytes/report	 1917915 B/op	   39606 allocs/op
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/scan
+BenchmarkScan/Positive-4         	   32053	      8010 ns/op	   3.25 MB/s	   33473 B/op	      11 allocs/op
+BenchmarkScan/Positive-4         	   37738	      8978 ns/op	   2.90 MB/s	   33490 B/op	      11 allocs/op
+BenchmarkScan/Positive-4         	   17062	     15334 ns/op	   1.70 MB/s	   33495 B/op	      11 allocs/op
+BenchmarkScan/Negative-4         	   37929	      8378 ns/op	   3.10 MB/s	   33106 B/op	       4 allocs/op
+BenchmarkScan/Negative-4         	   36561	      7596 ns/op	   3.42 MB/s	   33071 B/op	       4 allocs/op
+BenchmarkScan/Negative-4         	   42871	      7457 ns/op	   3.49 MB/s	   33070 B/op	       4 allocs/op
+BenchmarkScan/LargeFile-4        	       9	  30733266 ns/op	 450.47 MB/s	 5970495 B/op	   57383 allocs/op
+BenchmarkScan/LargeFile-4        	      12	  25578251 ns/op	 541.26 MB/s	 5970729 B/op	   57385 allocs/op
+BenchmarkScan/LargeFile-4        	       9	  30058200 ns/op	 460.59 MB/s	 5970672 B/op	   57385 allocs/op
+wire
+pkg: github.com/ahmedalhruysh-prog/codeguard-secrets/cmd/codeguard
+BenchmarkBaselineWire-4   	       1	  10730693 ns/op	 4226128 B/op	     397 allocs/op
+top
+Type: alloc_space
+Showing nodes accounting for 6.46MB, 99.06% of 6.52MB total
+      flat  flat%   sum%        cum   cum%
+       4MB 61.37% 61.37%        4MB 61.37%  bytes.growSlice
+    2.34MB 35.92% 97.29%     2.35MB 36.02%  github.com/ahmedalhruysh-prog/codeguard-secrets/cmd/codeguard.sampleReport
+    0.05MB  0.73% 98.03%     0.05MB  0.73%  regexp.mergeRuneSets.func2 (inline)
+    0.04MB  0.54% 98.57%     0.04MB  0.54%  regexp.(*bitState).reset
+    0.03MB  0.49% 99.06%     0.08MB  1.23%  regexp.makeOnePass.func1
+live
+Type: inuse_space
+Showing nodes accounting for 2130.44kB, 99.29% of 2145.66kB total
+      flat  flat%   sum%        cum   cum%
+    2048kB 95.45% 95.45%     2048kB 95.45%  bytes.growSlice
+   34.12kB  1.59% 97.04%    34.12kB  1.59%  regexp.mergeRuneSets.func2 (inline)
+      33kB  1.54% 98.58%    67.12kB  3.13%  regexp.makeOnePass.func1
+   15.12kB   0.7% 99.28%    17.72kB  0.83%  encoding/json.typeFields
+    0.19kB 0.0087% 99.29%    17.97kB  0.84%  encoding/json.cachedTypeFields

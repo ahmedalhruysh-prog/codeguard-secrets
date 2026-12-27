@@ -1,13 +1,10 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
-	"os"
-	"os/signal"
 	"slices"
 	"strings"
 	"time"
@@ -82,6 +79,7 @@ func reports(args []string, out, diag io.Writer) int {
 	}
 	f := flag.NewFlagSet("report", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
+	bgt := bindBudget(f)
 	path := f.String("store", "", "")
 	load := f.Bool("config", false, "")
 	approve := f.Bool("approve-policy", false, "")
@@ -105,8 +103,11 @@ func reports(args []string, out, diag io.Writer) int {
 	f.BoolVar(&cli.Compare, "compare", false, "")
 	f.BoolVar(&cli.Allowlist, "allowlist", false, "")
 	disabled := f.String("disabled-rules", "", "")
+	ids := f.Int("max-identities", 10000, "")
+	objects := f.Int("max-objects", 100000, "")
+	output := f.Int("max-output-bytes", reporting.MaxOutput, "")
 	f.VisitAll(func(x *flag.Flag) { x.Value = &onceFlag{Value: x.Value} })
-	if f.Parse(args[2:]) != nil || f.NArg() > 1 || f.NArg() == 1 && (!scan || f.Arg(0) != ".") {
+	if f.Parse(args[2:]) != nil || !bgt.valid() || *ids < 1 || *ids > 10000 || *objects < 1 || *objects > 100000 || f.NArg() > 1 || f.NArg() == 1 && (!scan || f.Arg(0) != ".") {
 		return fail()
 	}
 	provided := map[string]bool{}
@@ -184,7 +185,7 @@ func reports(args []string, out, diag io.Writer) int {
 		}
 		c.Compare = action == "baseline compare"
 	}
-	if !c.Valid() || *wide && !c.Allowlist || *expected != "" && !c.Compare {
+	if *output < 1 || *output > reporting.MaxOutput || !c.Valid() || *wide && !c.Allowlist || *expected != "" && !c.Compare {
 		return fail()
 	}
 	if *create && (!scan || c.Compare || c.Allowlist || store == nil || c.SummaryOnly) {
@@ -208,7 +209,10 @@ func reports(args []string, out, diag io.Writer) int {
 		return 3
 	}
 	o := findings.Options{Mode: c.Mode, Workers: c.Workers, MaxFindings: c.MaxFindings, Limits: &c.Limits, Allowlist: c.Allowlist, RuleWide: *wide, ExpectedMAC: *expected}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	o.MaxIdentities = *ids
+	o.MaxObjects = *objects
+	o.DecodeBytes = bgt.decode
+	ctx, stop := bgt.start()
 	defer stop()
 	start := time.Now()
 	var r findings.Report
@@ -227,7 +231,7 @@ func reports(args []string, out, diag io.Writer) int {
 	if err != nil {
 		return fail()
 	}
-	code, e := reporting.Write(out, r, c, time.Since(start))
+	code, e := reporting.WriteLimit(out, r, c, time.Since(start), *output)
 	if e != nil {
 		return fail()
 	}
