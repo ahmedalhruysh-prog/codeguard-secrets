@@ -275,3 +275,22 @@ func TestExampleConfigTree(t *testing.T) {
 		}
 	}
 }
+
+func TestParentReplacement(t *testing.T) {
+	for _, target := range []string{"src/item", "src"} {
+		t.Run(target, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if os.Mkdir("src", 0700) != nil || os.WriteFile("src/item", []byte("password=synthetic-canary"), 0600) != nil {
+				t.Fatal("تهيئة العينة")
+			}
+			var failed bool
+			engine := modifyingEngine{update: func() {
+				failed = os.Rename("src", "previous") != nil || os.Mkdir("src", 0700) != nil || os.WriteFile("src/item", []byte("ordinary"), 0600) != nil
+			}}
+			var out, diag bytes.Buffer
+			if code := run([]string{"scan", target}, nil, &out, &diag, engine); failed || code != 2 || out.Len() != 0 {
+				t.Fatal("قبل الفحص استبدال الدليل الأب")
+			}
+		})
+	}
+}

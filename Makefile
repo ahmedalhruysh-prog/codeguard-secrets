@@ -43,3 +43,4 @@ quality: build
 	@python3 evaluation/challenge.py bin/codeguard > bin/challenge.txt && diff -u evaluation/challenge-after.txt bin/challenge.txt
 	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u performance/review/regression.txt bin/verification.txt
 	@python3 performance/evaluate.py bin/codeguard > bin/phase8.txt && diff -u performance/review/eval.txt bin/phase8.txt
+	@python3 performance/review/validate.py bin/codeguard > bin/review.txt && diff -u performance/review/new.txt bin/review.txt

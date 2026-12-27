@@ -129,7 +129,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 			return 2
 		}
 		if info.IsDir() {
-			return scanDirectory(ctx, f, engine, o, *explain, out, diag)
+			return scanDirectory(ctx, f, name, info, engine, o, *explain, out, diag)
 		}
 		if limit > 0 && info.Size() > limit {
 			fmt.Fprintln(diag, "تجاوز الملف الحد المسموح")
@@ -141,7 +141,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		input := &io.LimitedReader{R: f, N: info.Size()}
 		in = input
 		verify = func() bool { return input.N == 0 }
-		stable = func() bool { return discovery.Unchanged(f, info) }
+		stable = func() bool { return discovery.Unchanged(f, info) && sameTarget(name, info) }
 	}
 	if limit == 0 || verify != nil {
 		limit = -1
@@ -236,10 +236,21 @@ func sizeFlag(target *int64) func(string) error {
 	}
 }
 
-func scanDirectory(ctx context.Context, f *os.File, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
+// قد يتبدل الدليل الأب دون أي تغيّر في بيانات الواصف المثبت.
+func sameTarget(name string, original os.FileInfo) bool {
+	current, err := discovery.Open(name)
+	if err != nil {
+		return false
+	}
+	defer current.Close()
+	info, err := current.Stat()
+	return err == nil && os.SameFile(original, info)
+}
+
+func scanDirectory(ctx context.Context, f *os.File, name string, original os.FileInfo, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
 
 	tree, err := discovery.Scan(ctx, f, engine, o)
-	if err != nil || json.NewEncoder(out).Encode(tree) != nil {
+	if err != nil || !sameTarget(name, original) || json.NewEncoder(out).Encode(tree) != nil {
 		fmt.Fprintln(diag, "تعذّر إصدار تقرير المجلد")
 		return 2
 	}
