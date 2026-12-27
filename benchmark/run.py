@@ -112,10 +112,25 @@ def execute(tool,group,tuned=False,iteration=0,timeout=90):
                     pass
             time.sleep(.005)
         seconds=time.monotonic()-start
+        # تستقبل عملية الحاوية الأولى أبناء العملية المقتولة بعد المهلة.
+        child_cpu=0
+        if status!="ok":
+            deadline=time.monotonic()+2
+            while True:
+                try:
+                    orphan,_,extra=os.wait4(-1,os.WNOHANG)
+                except ChildProcessError:
+                    break
+                if orphan:
+                    child_cpu+=extra.ru_utime+extra.ru_stime
+                elif time.monotonic()>=deadline:
+                    raise RuntimeError("بقيت عملية تابعة بعد الإلغاء")
+                else:
+                    time.sleep(.01)
         out.seek(0)
         diag.seek(0)
         data,err=out.read(),diag.read()
-    rec.update(seconds=round(seconds,6),cpu=round(u.ru_utime+u.ru_stime,6),peakKiB=peak or None,waitKiB=u.ru_maxrss,
+    rec.update(seconds=round(seconds,6),cpu=round(u.ru_utime+u.ru_stime+child_cpu,6),peakKiB=peak or None,waitKiB=u.ru_maxrss,
                exit=proc.returncode,wire=len(data),stderr=len(err),rawOut=bool(CANARY.search(data)),rawErr=bool(CANARY.search(err)))
     if status=="ok" and proc.returncode not in ([0,1] if tool=="codeguard" else [0,10] if tool=="gitleaks" else [0]):
         status="partial" if proc.returncode==2 and tool=="codeguard" else "error"
