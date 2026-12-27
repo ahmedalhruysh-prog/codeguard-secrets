@@ -10,6 +10,13 @@ import tempfile
 import urllib.request
 import zipfile
 
+def diagnose(kind, value, trace):
+    while trace.tb_next:
+        trace=trace.tb_next
+    print(f"::error::type={kind.__name__} line={trace.tb_lineno}")
+
+
+sys.excepthook = diagnose
 lock = json.loads(Path(__file__).with_name("lock.json").read_text())
 tool = sys.argv[1]
 with tempfile.TemporaryDirectory() as directory:
