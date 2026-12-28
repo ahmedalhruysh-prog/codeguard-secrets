@@ -42,7 +42,7 @@ func contextualRules() []Rule {
 	return rules
 }
 
-func catalog() []Rule { return append(builtins(), providerRules()...) }
+func catalog() []Rule { return append(append(builtins(), providerRules()...), structuredRules()...) }
 
 var contextualIDs = func() map[string]bool {
 	ids := make(map[string]bool)
@@ -58,11 +58,11 @@ func Contextual(id string) bool { return contextualIDs[id] }
 // لا نأخذ بادئة بطول صحيح من قيمة أطول ذات أبجدية متصلة.
 func continuesToken(id string, c byte) bool {
 	switch id {
-	case "google-api-key", "sendgrid-key", "telegram-token", "aws-secret-key", "azure-storage":
+	case "square-secret", "linear-key", "shopify-token", "mailgun-legacy", "twilio-key-sid", "basic-auth", "google-api-key", "sendgrid-key", "telegram-token", "aws-secret-key", "azure-storage":
 		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
 			return true
 		}
-		if id == "aws-secret-key" || id == "azure-storage" {
+		if id == "basic-auth" || id == "aws-secret-key" || id == "azure-storage" {
 			return c == '/' || c == '+' || c == '='
 		}
 		return c == '_' || c == '-'

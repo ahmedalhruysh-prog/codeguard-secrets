@@ -165,6 +165,8 @@ func specificity(id string, custom bool, score int) int {
 	switch id {
 	case "anthropic-key", "gemini-key", "sendgrid-key", "telegram-token", "vault-token":
 		return 5
+	case "twilio-key-sid":
+		return 0
 	case "high-entropy":
 		return 0
 	case "credential-assignment":
@@ -523,6 +525,12 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 				continue
 			}
 			value := line[s:e]
+			if rule.ID == "basic-auth" && !validBasic(value) {
+				continue
+			}
+			if rule.ID == "bearer-token" && len(value) < 16 && idx[0] < 80 && labelField.Match(line[:idx[0]]) && plainIdentifier.Match(value) {
+				continue
+			}
 			if rule.ID == "openai-key" && bytes.HasPrefix(value, []byte("sk-ant-")) {
 				continue
 			}
@@ -666,6 +674,9 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 				continue
 			}
 			// نتجنب تصنيف الاسم المبتور عند بلوغ حد السياق.
+			if len(left) < 80 && plainIdentifier.Match(value) && metadataField.Match(left) {
+				continue
+			}
 			if fixtureIdentifier(left, value, line[e:], h) {
 				continue
 			}
