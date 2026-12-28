@@ -2,6 +2,7 @@ package detectors
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -42,5 +43,48 @@ func TestStructuredEvidence(t *testing.T) {
 		if len(engine([]byte(s))) == 0 {
 			t.Error("حجب اعتماداً محتملاً")
 		}
+	}
+}
+
+func TestBasicProtocolAndPrivacy(t *testing.T) {
+	engine := Default()
+	for _, n := range []int{1, 2, 3, 63, 382} {
+		raw := "u:" + strings.Repeat("7", n)
+		for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding} {
+			v := encoding.EncodeToString([]byte(raw))
+			line := "Proxy-Authorization: BASIC\t" + v
+			results := engine([]byte(line))
+			if len(results) != 1 || results[0].Rule != "basic-auth" {
+				t.Fatalf("فشل تحليل الترويسة عند طول %d", n)
+			}
+			wire, err := json.Marshal(results)
+			if err != nil || strings.Contains(string(wire), raw) || strings.Contains(string(wire), v) {
+				t.Fatal("تسرب محتوى المصادقة")
+			}
+		}
+	}
+	for _, raw := range []string{"u:", "u:\x00", "u:x\n", "u:" + strings.Repeat("a", 385)} {
+		if validBasic([]byte(base64.StdEncoding.EncodeToString([]byte(raw)))) {
+			t.Error("قُبل محتوى خارج الحدود")
+		}
+	}
+}
+
+func TestProviderArbitration(t *testing.T) {
+	engine := Default()
+	for _, prefix := range []string{"shpat_", "shpca_", "shppa_", "shpss_"} {
+		v := prefix + strings.Repeat("ab09", 8)
+		hits := engine([]byte("Bearer " + v + " " + v))
+		if len(hits) != 1 || hits[0].Rule != "shopify-token" {
+			t.Error("تداخل التصنيف أو التكرار")
+		}
+	}
+	v := "SK" + strings.Repeat("1234", 8)
+	hits := engine([]byte(v))
+	if len(hits) != 1 || hits[0].Severity != "low" || hits[0].Confidence != "low" {
+		t.Fatal("التباس المعرّف بالسر")
+	}
+	if hits = engine([]byte("Authorization: Bearer " + v)); len(hits) != 1 || hits[0].Rule != "bearer-token" {
+		t.Fatal("حجب دليل المصادقة")
 	}
 }
