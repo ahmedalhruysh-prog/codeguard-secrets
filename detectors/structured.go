@@ -9,6 +9,7 @@ import (
 // البادئة وحدها لا تثبت الصلاحية. معرّف مفتاح تويليو مؤشر مراجعة منخفض الخطورة.
 func structuredRules() []Rule {
 	return []Rule{
+		{"http-userinfo", "high", "://", `(?i)\bhttps?://[^\s/:@?#]*:([^\s/@?"'#]+)@(?:\[[0-9a-f:]+\]|[a-z0-9])`, 92},
 		{"shopify-token", "high", "shp", `\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}`, 94},
 		{"mailgun-legacy", "high", "key-", `\bkey-[a-fA-F0-9]{32}`, 78},
 		{"twilio-key-sid", "low", "sk", `\bSK[a-fA-F0-9]{32}`, 40},
@@ -18,7 +19,7 @@ func structuredRules() []Rule {
 	}
 }
 
-var metadataField = regexp.MustCompile(`(?i)^\s*["']?(?:object[_-]?id|public[_-]?nonce)["']?\s*[:=]\s*["']?$`)
+var metadataField = regexp.MustCompile(`(?i)^\s*["']?(?:(?:job|object)[_-]?id|public[_-]?nonce)["']?\s*[:=]\s*["']?$`)
 var labelField = regexp.MustCompile(`(?i)^\s*(?:public|display)\s+(?:label|caption)\s+$`)
 
 // نتحقق محلياً من بنية اسم المستخدم وكلمة المرور دون الاحتفاظ بالنص المفكوك.
@@ -47,3 +48,7 @@ func validBasic(v []byte) bool {
 	}
 	return true
 }
+
+// الإسناد إلى مفتاح مبهم أضعف من اسم مزود محدد.
+var bareKey = regexp.MustCompile(`(?i)^\s*["']?key["']?\s*[:=]\s*["']?$`)
+var secretField = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])se{1,2}cret[_-](?:value|key)["']?\s*[:=]\s*["']?$`)

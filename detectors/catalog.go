@@ -28,5 +28,5 @@ func builtins() []Rule {
 }
 
 func assignmentRule() Rule {
-	return Rule{"credential-assignment", "high", "", `(?i)(?:^|[^a-z0-9])(?:session[_-]?id|api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|pwd|passphrase|secret|client[_-]?secret|كلمة_المرور|مفتاح_الوصول)["']?\s*(?::\s*&?(?:string|str)\s*)?(?::?[:=]|>)\s*["']?([^\s"'\x60,;{}()<>]{4,})`, 60}
+	return Rule{"credential-assignment", "high", "", `(?i)(?:^|[^a-z0-9])(?:aws[_-]?secret[_-]?key|session[_-]?id|api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|pwd|passphrase|secret|client[_-]?secret|كلمة_المرور|مفتاح_الوصول)["']?\s*(?::\s*&?(?:string|str)\s*)?(?::?[:=]|>)\s*["']?([^\s"'\x60,;{}()<>]{4,})`, 60}
 }

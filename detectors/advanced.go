@@ -293,7 +293,7 @@ func fixtureIdentifier(left, value, right []byte, h float64) bool {
 		return false
 	}
 	field := bytes.TrimLeft(left, " \t")
-	if !(h < 5 && fixtureField.Match(field)) && !(len(value) <= 64 && buildField.Match(field)) {
+	if !(len(value) <= 48 && h < 5.4 && metadataField.Match(field)) && !(h < 5 && fixtureField.Match(field)) && !(len(value) <= 64 && buildField.Match(field)) {
 		return false
 	}
 	if quote := left[len(left)-1]; quote == '"' || quote == '\'' {
@@ -534,7 +534,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 			if rule.ID == "openai-key" && bytes.HasPrefix(value, []byte("sk-ant-")) {
 				continue
 			}
-			if ((Contextual(rule.ID) || rule.ID == "azure-client-secret" || rule.ID == "firebase-key") && indirect(line, s, e)) || placeholder.Match(value) || bytes.Equal(value, []byte("AKIAIOSFODNN7EXAMPLE")) {
+			if ((Contextual(rule.ID) || rule.ID == "http-userinfo" || rule.ID == "azure-client-secret" || rule.ID == "firebase-key") && indirect(line, s, e)) || placeholder.Match(value) || bytes.Equal(value, []byte("AKIAIOSFODNN7EXAMPLE")) {
 				continue
 			}
 			left := line[max(0, s-80):s]
@@ -590,7 +590,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 		}
 		found, plain := result.found, result.plain
 		accepted = accepted || found
-		if found || plain && !clue.Match(line[max(0, s-80):s]) {
+		if found || plain && !clue.Match(line[max(0, s-80):s]) && !secretField.Match(localLeft(line[max(0, s-80):s])) {
 			covered = append(covered, span{s, e})
 		}
 	}
@@ -647,7 +647,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 		}
 		left := line[max(0, s-80):s]
 		left = localLeft(left)
-		strong := strongKey.Match(left)
+		strong := strongKey.Match(left) || secretField.Match(left)
 		if len(value) < 20 && !material.Match(left) {
 			continue
 		}
@@ -670,13 +670,11 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 			}
 		}
 		if !sensitive {
-			if h < 4.55 || len(value) < 32 || isHex(value) {
+			if len(value) < 32 || isHex(value) || h < 4.55 && !(h >= 4.3 && bareKey.Match(left) && digit.Match(value) && mixedCase.Match(value)) {
 				continue
 			}
 			// نتجنب تصنيف الاسم المبتور عند بلوغ حد السياق.
-			if len(left) < 80 && plainIdentifier.Match(value) && metadataField.Match(left) {
-				continue
-			}
+
 			if fixtureIdentifier(left, value, line[e:], h) {
 				continue
 			}

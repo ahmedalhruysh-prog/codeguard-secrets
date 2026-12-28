@@ -13,7 +13,7 @@ var yamlValue = regexp.MustCompile(`(?i)^\s+value:\s*`)
 var blockKey = regexp.MustCompile(`(?i)^\s*([\w-]*(?:password|secret|token|api_key)):\s*[|>][-+]?\s*$`)
 
 func fragment(line []byte) byte {
-	if len(line) == 0 {
+	if bytes.IndexByte(line, '+') < 0 {
 		return 0
 	}
 	line = bytes.TrimRight(line, " \t")
