@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1160" viewBox="0 0 960 1160">
+<rect width="960" height="1160" fill="white"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#142635" font-size="15">
+<text x="480" y="40" font-size="22" text-anchor="middle" direction="rtl">الاستدعاء لكل فئة من ٤٠٠ حالة موجبة في الإعداد الافتراضي</text>
+<text x="297" y="87" text-anchor="middle">CodeGuard</text>
+<text x="475" y="87" text-anchor="middle">Gitleaks</text>
+<text x="653" y="87" text-anchor="middle">TruffleHog</text>
+<text x="831" y="87" text-anchor="middle">detect-secrets</text>
+<text x="32" y="124">anthropic</text>
+<rect x="211" y="101" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="124" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="101" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="124" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="101" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9904"/>
+<text x="653" y="124" text-anchor="middle" fill="white">99%</text>
+<rect x="745" y="101" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="124" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="164">aws</text>
+<rect x="211" y="141" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="164" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="141" width="172" height="36" rx="4" fill="#104c5a" opacity="0.1984"/>
+<text x="475" y="164" text-anchor="middle" fill="#132930">16.5%</text>
+<rect x="567" y="141" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="164" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="141" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="164" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="204">basic</text>
+<rect x="211" y="181" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9952"/>
+<text x="297" y="204" text-anchor="middle" fill="white">99.5%</text>
+<rect x="389" y="181" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="204" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="181" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="204" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="181" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="204" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="244">bearer</text>
+<rect x="211" y="221" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="244" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="221" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="244" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="221" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="244" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="221" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="244" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="284">digitalocean</text>
+<rect x="211" y="261" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="284" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="261" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="284" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="261" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="653" y="284" text-anchor="middle" fill="white">99.75%</text>
+<rect x="745" y="261" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="284" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="324">discord</text>
+<rect x="211" y="301" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="324" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="301" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="324" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="301" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="324" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="301" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="324" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="364">docker</text>
+<rect x="211" y="341" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="364" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="341" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="364" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="341" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="653" y="364" text-anchor="middle" fill="white">99.75%</text>
+<rect x="745" y="341" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="364" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="404">github</text>
+<rect x="211" y="381" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="404" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="381" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="404" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="381" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="653" y="404" text-anchor="middle" fill="white">99.75%</text>
+<rect x="745" y="381" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="404" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="444">gitlab</text>
+<rect x="211" y="421" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="444" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="421" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="444" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="421" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="653" y="444" text-anchor="middle" fill="white">99.75%</text>
+<rect x="745" y="421" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="444" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="484">google</text>
+<rect x="211" y="461" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="484" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="461" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="484" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="461" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="484" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="461" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="484" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="524">huggingface</text>
+<rect x="211" y="501" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="524" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="501" width="172" height="36" rx="4" fill="#104c5a" opacity="0.0424"/>
+<text x="475" y="524" text-anchor="middle" fill="#132930">0.25%</text>
+<rect x="567" y="501" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="653" y="524" text-anchor="middle" fill="white">100%</text>
+<rect x="745" y="501" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="524" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="564">jwt</text>
+<rect x="211" y="541" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="564" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="541" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="564" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="541" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="564" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="541" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="564" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="604">mailgun</text>
+<rect x="211" y="581" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="297" y="604" text-anchor="middle" fill="#132930">0%</text>
+<rect x="389" y="581" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="604" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="581" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="653" y="604" text-anchor="middle" fill="white">100%</text>
+<rect x="745" y="581" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="604" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="644">npm</text>
+<rect x="211" y="621" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="644" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="621" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="644" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="621" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9952"/>
+<text x="653" y="644" text-anchor="middle" fill="white">99.5%</text>
+<rect x="745" y="621" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="644" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="684">openai</text>
+<rect x="211" y="661" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="684" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="661" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="684" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="661" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="653" y="684" text-anchor="middle" fill="white">99.75%</text>
+<rect x="745" y="661" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="684" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="724">password</text>
+<rect x="211" y="701" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="724" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="701" width="172" height="36" rx="4" fill="#104c5a" opacity="0.7911999999999999"/>
+<text x="475" y="724" text-anchor="middle" fill="white">78.25%</text>
+<rect x="567" y="701" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="724" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="701" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="724" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="764">postgres</text>
+<rect x="211" y="741" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="764" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="741" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="764" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="741" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="653" y="764" text-anchor="middle" fill="white">100%</text>
+<rect x="745" y="741" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="764" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="804">private_header</text>
+<rect x="211" y="781" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="804" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="781" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="804" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="781" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="804" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="781" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="804" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="844">sendgrid</text>
+<rect x="211" y="821" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="844" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="821" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="844" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="821" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="653" y="844" text-anchor="middle" fill="white">100%</text>
+<rect x="745" y="821" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="844" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="884">shopify</text>
+<rect x="211" y="861" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="297" y="884" text-anchor="middle" fill="#132930">0%</text>
+<rect x="389" y="861" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="884" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="861" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="884" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="861" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="884" text-anchor="middle" fill="#132930">0%</text>
+<text x="32" y="924">slack</text>
+<rect x="211" y="901" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="924" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="901" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="924" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="901" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="653" y="924" text-anchor="middle" fill="white">99.75%</text>
+<rect x="745" y="901" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="924" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="964">square</text>
+<rect x="211" y="941" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9975999999999999"/>
+<text x="297" y="964" text-anchor="middle" fill="white">99.75%</text>
+<rect x="389" y="941" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="964" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="941" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="964" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="941" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="964" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="1004">stripe</text>
+<rect x="211" y="981" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="1004" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="981" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="1004" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="981" width="172" height="36" rx="4" fill="#104c5a" opacity="0.9952"/>
+<text x="653" y="1004" text-anchor="middle" fill="white">99.5%</text>
+<rect x="745" y="981" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="1004" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="1044">twilio</text>
+<rect x="211" y="1021" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="297" y="1044" text-anchor="middle" fill="#132930">0%</text>
+<rect x="389" y="1021" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="475" y="1044" text-anchor="middle" fill="white">100%</text>
+<rect x="567" y="1021" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="1044" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="1021" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="831" y="1044" text-anchor="middle" fill="white">100%</text>
+<text x="32" y="1084">vault</text>
+<rect x="211" y="1061" width="172" height="36" rx="4" fill="#104c5a" opacity="1.0"/>
+<text x="297" y="1084" text-anchor="middle" fill="white">100%</text>
+<rect x="389" y="1061" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="475" y="1084" text-anchor="middle" fill="#132930">0%</text>
+<rect x="567" y="1061" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="653" y="1084" text-anchor="middle" fill="#132930">0%</text>
+<rect x="745" y="1061" width="172" height="36" rx="4" fill="#104c5a" opacity="0.04"/>
+<text x="831" y="1084" text-anchor="middle" fill="#132930">0%</text>
+<text x="480" y="1132" text-anchor="middle" direction="rtl">الصفر يعني عدم اكتشاف صيغة العينة، وقد تكون خارج نطاق الأداة.</text></g></svg>

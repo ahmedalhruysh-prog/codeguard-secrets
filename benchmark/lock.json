@@ -1,0 +1,63 @@
+{
+  "source": "769fde5bc17f6509e7a9947efa8ba2a3c82729ee",
+  "go": "1.26.12",
+  "platform": "linux/amd64",
+  "yelp": "01886c8a910c64595c47f186ca1ffc0b77fa5458",
+  "gitleaks": {
+    "version": "v8.30.1",
+    "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
+    "assets": {
+      "linux": [
+        "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+        "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      ],
+      "windows": [
+        "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+        "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+      ]
+    }
+  },
+  "trufflehog": {
+    "version": "v3.101.0",
+    "source": "https://github.com/trufflesecurity/trufflehog/releases/tag/v3.101.0",
+    "assets": {
+      "linux": [
+        "https://github.com/trufflesecurity/trufflehog/releases/download/v3.101.0/trufflehog_3.101.0_linux_amd64.tar.gz",
+        "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67"
+      ],
+      "windows": [
+        "https://github.com/trufflesecurity/trufflehog/releases/download/v3.101.0/trufflehog_3.101.0_windows_amd64.tar.gz",
+        "e14480f3e45136492a464129217e9551bc656ae56fdca553b237b1cc6a09fbdd"
+      ]
+    }
+  },
+  "binary": {
+    "codeguard": "b4ccfb968498e282f9002511f14f02588e872bf54a4223839154784e507b29f4",
+    "gitleaks": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+    "trufflehog": "a2b8ac56050807a659bea785d7f510d435b1781c9d01e5435ff252d318622ca8"
+  },
+  "wheels": {
+    "certifi-2026.11.20-py3-none-any.whl": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+    "charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6",
+    "detect_secrets-1.5.0-py3-none-any.whl": "e24e7b9b5a35048c313e983f76c4bd09dad89f045ff059e354f9943bf45aa060",
+    "idna-3.22-py3-none-any.whl": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+    "pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426",
+    "requests-2.34.2-py3-none-any.whl": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+    "urllib3-2.8.1-py3-none-any.whl": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435"
+  },
+  "public": {
+    "baseline.file": "6a4f0b2319b7a5ba0aa857ac6e3cc68ab85ff170ad4924a2f194a16ad81b607c",
+    "config.env": "d73f4f249f674a93483b27cc69cbea49a9c6789b9831a05cbe4d570481925258",
+    "config.ini": "4ca35cd4b188d4b0435dbab580f43c0a7a44bf817e3d1867209b1c68b4ed77d1",
+    "config.md": "b82e43bd1a83f73fce6e60c07ae332600706720bce40e0fcdfe27703a31f9598",
+    "config.yaml": "0421c894a1faa0a005eb42227dcc8bc5e8e3cf4e41f09e175c10496f7b7aa6f4",
+    "config2.yaml": "7c1e2c811a96e9a08452777172c9ed3d32d12cc3fb5c219b94e886ca1f3a8aaf",
+    "each_secret.py": "990ff5a3949682ec2a80c2c07327b6a1a1b5311f365cf18167f399efef95c1f1",
+    "file_with_no_secrets.py": "683c3f54f00b07256342f8b46b9434838ec9d2fdcde9b895c407cdae4059acde",
+    "file_with_secrets.py": "559789ede6767e538669367d4c2946c0c00609b0bff80f87810b509c81b2b560"
+  },
+  "detect-secrets": {
+    "version": "1.5.0",
+    "source": "https://pypi.org/project/detect-secrets/1.5.0/"
+  }
+}

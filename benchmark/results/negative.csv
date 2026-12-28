@@ -1,0 +1,97 @@
+tool,tuned,context,fp,tn
+codeguard,False,Example,0,520
+codeguard,False,assert,0,480
+codeguard,False,build_id,0,480
+codeguard,False,checksum,0,520
+codeguard,False,client_id,0,520
+codeguard,False,object_id,465,15
+codeguard,False,password,0,520
+codeguard,False,public label,0,4800
+codeguard,False,public label bearer,200,0
+codeguard,False,public_nonce,453,27
+codeguard,False,sha256,0,520
+codeguard,False,uuid,0,480
+codeguard,True,Example,0,520
+codeguard,True,assert,0,480
+codeguard,True,build_id,0,480
+codeguard,True,checksum,0,520
+codeguard,True,client_id,0,520
+codeguard,True,object_id,465,15
+codeguard,True,password,0,520
+codeguard,True,public label,0,4800
+codeguard,True,public label bearer,200,0
+codeguard,True,public_nonce,453,27
+codeguard,True,sha256,0,520
+codeguard,True,uuid,0,480
+detect-secrets,False,Example,0,520
+detect-secrets,False,assert,0,480
+detect-secrets,False,build_id,0,480
+detect-secrets,False,checksum,520,0
+detect-secrets,False,client_id,0,520
+detect-secrets,False,object_id,0,480
+detect-secrets,False,password,520,0
+detect-secrets,False,public label,0,4800
+detect-secrets,False,public label bearer,0,200
+detect-secrets,False,public_nonce,468,12
+detect-secrets,False,sha256,520,0
+detect-secrets,False,uuid,0,480
+detect-secrets,True,Example,0,520
+detect-secrets,True,assert,0,480
+detect-secrets,True,build_id,0,480
+detect-secrets,True,checksum,520,0
+detect-secrets,True,client_id,0,520
+detect-secrets,True,object_id,0,480
+detect-secrets,True,password,520,0
+detect-secrets,True,public label,0,4800
+detect-secrets,True,public label bearer,0,200
+detect-secrets,True,public_nonce,480,0
+detect-secrets,True,sha256,520,0
+detect-secrets,True,uuid,0,480
+gitleaks,False,Example,0,520
+gitleaks,False,assert,0,480
+gitleaks,False,build_id,0,480
+gitleaks,False,checksum,0,520
+gitleaks,False,client_id,0,520
+gitleaks,False,object_id,0,480
+gitleaks,False,password,0,520
+gitleaks,False,public label,0,4800
+gitleaks,False,public label bearer,0,200
+gitleaks,False,public_nonce,0,480
+gitleaks,False,sha256,0,520
+gitleaks,False,uuid,0,480
+gitleaks,True,Example,0,520
+gitleaks,True,assert,0,480
+gitleaks,True,build_id,0,480
+gitleaks,True,checksum,0,520
+gitleaks,True,client_id,0,520
+gitleaks,True,object_id,0,480
+gitleaks,True,password,0,520
+gitleaks,True,public label,0,4800
+gitleaks,True,public label bearer,0,200
+gitleaks,True,public_nonce,0,480
+gitleaks,True,sha256,0,520
+gitleaks,True,uuid,0,480
+trufflehog,False,Example,0,520
+trufflehog,False,assert,0,480
+trufflehog,False,build_id,0,480
+trufflehog,False,checksum,0,520
+trufflehog,False,client_id,0,520
+trufflehog,False,object_id,0,480
+trufflehog,False,password,0,520
+trufflehog,False,public label,0,4800
+trufflehog,False,public label bearer,0,200
+trufflehog,False,public_nonce,0,480
+trufflehog,False,sha256,0,520
+trufflehog,False,uuid,0,480
+trufflehog,True,Example,0,520
+trufflehog,True,assert,0,480
+trufflehog,True,build_id,0,480
+trufflehog,True,checksum,0,520
+trufflehog,True,client_id,0,520
+trufflehog,True,object_id,0,480
+trufflehog,True,password,0,520
+trufflehog,True,public label,0,4800
+trufflehog,True,public label bearer,0,200
+trufflehog,True,public_nonce,0,480
+trufflehog,True,sha256,0,520
+trufflehog,True,uuid,0,480
