@@ -147,11 +147,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		limit = -1
 	}
 	if f, ok := in.(*os.File); ok && f == os.Stdin {
-		pipe := f
-		var err error
-		if b.timeout > 0 {
-			pipe, err = interruptible(f)
-		}
+		pipe, err := interruptible(f)
 		if err != nil {
 			fmt.Fprintln(diag, "تعذر تهيئة التدفق")
 			return 2
@@ -170,7 +166,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		fmt.Fprintln(diag, "تغيّر الملف أثناء القراءة")
 		return 2
 	}
-	reason := ""
+	version, reason := "partial-1", ""
 	switch {
 	case streamError(ctx) != nil:
 		reason = "cancelled"
@@ -178,6 +174,8 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 		reason = "findings"
 	case guard.exhausted:
 		reason = "bytes"
+	case err != nil && len(report.Findings) > 0:
+		version, reason = "partial-2", "read"
 	case err != nil || verify != nil && !verify():
 		fmt.Fprintln(diag, "تعذّرت قراءة المدخلات")
 		return 2
@@ -189,7 +187,7 @@ func run(args []string, in io.Reader, out, diag io.Writer, engine scan.Engine) i
 				Complete bool           `json:"complete"`
 				Reason   string         `json:"reason"`
 				Findings []scan.Finding `json:"findings"`
-			}{"partial-1", false, reason, report.Findings}
+			}{version, false, reason, report.Findings}
 			if json.NewEncoder(out).Encode(partial) != nil {
 				fmt.Fprintln(diag, "تعذّرت كتابة التقرير الجزئي")
 			}
@@ -248,7 +246,6 @@ func sameTarget(name string, original os.FileInfo) bool {
 }
 
 func scanDirectory(ctx context.Context, f *os.File, name string, original os.FileInfo, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
-
 	tree, err := discovery.Scan(ctx, f, engine, o)
 	if err != nil || !sameTarget(name, original) || json.NewEncoder(out).Encode(tree) != nil {
 		fmt.Fprintln(diag, "تعذّر إصدار تقرير المجلد")
@@ -262,7 +259,7 @@ func scanDirectory(ctx context.Context, f *os.File, name string, original os.Fil
 			if _, err := fmt.Fprintf(diag, "الملف رقم %d، ", item.File); err != nil {
 				return 2
 			}
-			if explainArabic(diag, scan.Report{Findings: []scan.Finding{item.Finding}}) != nil {
+			if explainFinding(diag, item.Finding) != nil {
 				return 2
 			}
 		}

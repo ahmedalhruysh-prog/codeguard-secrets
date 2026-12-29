@@ -135,3 +135,32 @@ with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() a
             control("rmdir", "/control/private/state")
         control("rmdir", "/control/private")
 print("نجحت إدارة النتائج في حاوية دون شبكة")
+
+# نفحص اعتماداً محذوفاً دون إتاحة الكتابة إلى المشروع أو الوصول للشبكة.
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    root.chmod(0o755)
+
+    def git(*args):
+        result = subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                                 *args], cwd=root, capture_output=True, timeout=15)
+        check(result.returncode == 0)
+
+    git("init", "-q")
+    (root / "sample").write_text("password=synthetic-docker-canary\n")
+    git("add", "sample")
+    git("commit", "-qm", "one")
+    git("rm", "sample")
+    git("commit", "-qm", "two")
+    for path in root.rglob("*"):
+        path.chmod(0o755 if path.is_dir() else 0o644)
+    result = subprocess.run([
+        "docker", "run", "--rm", "--read-only", "--network", "none", "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777",
+        "--mount", f"type=bind,src={root},dst=/project,readonly", "-w", "/project",
+        image, "git", "--all", "."
+    ], capture_output=True, timeout=30)
+    check(result.returncode == 1 and b"synthetic-docker-canary" not in result.stdout+result.stderr)
+    history = json.loads(result.stdout)
+    check(history["complete"] and history["commits"] == 2 and len(history["findings"]) == 1)
+print("نجح فحص الاعتماد المحذوف في تاريخ مركب للقراءة فقط")

@@ -1,21 +1,14 @@
 **
 !go.mod
-!cmd/
-!cmd/codeguard/
 !cmd/codeguard/*.go
-!scan/
 !scan/*.go
-!detectors/
 !detectors/*.go
-!discovery/
 !discovery/*.go
-!gitscan/
 !gitscan/*.go
-!findings/
 !findings/*.go
-!policy/
 !policy/*.go
-!config/
 !config/*.go
-!reporting/
 !reporting/*.go
+
+# لا تدخل عينات الاختبار في سياق بناء المحرك
+**/*_test.go

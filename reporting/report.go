@@ -19,7 +19,7 @@ import (
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/policy"
 )
 
-const Version = "0.8.0"
+const Version = "0.10.0"
 const MaxOutput = 32 << 20
 
 type counts map[string]int

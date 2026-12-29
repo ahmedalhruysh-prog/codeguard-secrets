@@ -35,3 +35,32 @@ go.work.sum
 /bin/
 
 __pycache__/
+
+# نواتج البناء والتشخيص المحلية
+/codeguard
+/codeguard-*
+/dist/
+*.prof
+*.pprof
+*.trace
+*.test.exe
+/core
+/core.*
+*.dmp
+*.cover
+*.pyc
+
+# تقارير الفحص ومخازن التحكم الخاصة
+/reports/
+/.codeguard/
+*.sarif
+*.sarif.json
+/report.json
+/report.csv
+/report.html
+/report.txt
+/scan-results.*
+/baseline.json
+/allowlist.json
+.env.*
+!.env.example

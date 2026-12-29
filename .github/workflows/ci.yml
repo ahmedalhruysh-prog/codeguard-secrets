@@ -14,10 +14,10 @@ jobs:
       matrix:
         target: [test, lint, build, schema, fuzz, quality]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.26.x'
           cache: false
@@ -32,10 +32,10 @@ jobs:
   history-stress:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.26.x'
           cache: false
@@ -43,17 +43,17 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: make docker
   windows-history:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.26.x'
           cache: false
@@ -125,10 +125,10 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.26.x'
           cache: false
@@ -136,3 +136,54 @@ jobs:
         run: go test -count=100 -run '^TestRefsMerge$' ./gitscan
       - if: github.event_name != 'push'
         run: go test -race -count=100 -run '^TestRefsMerge$' ./gitscan
+  distribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      checksum: ${{ steps.bundle.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - id: bundle
+        name: بناء نسختين مستقلتين وفحص التطابق
+        run: |
+          python3 production/test_release.py
+          checksum=$(python3 production/release.py build "$RUNNER_TEMP/dist")
+          python3 production/release.py verify "$RUNNER_TEMP/dist" "$checksum"
+          python3 production/smoke.py "$RUNNER_TEMP/dist/codeguard-linux-amd64"
+          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+          echo "::notice title=SHA256SUMS::$checksum"
+          while read -r hash filename; do
+            echo "::notice title=$filename::$hash"
+          done < "$RUNNER_TEMP/dist/SHA256SUMS"
+          echo "SHA256SUMS SHA-256 $checksum" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: codeguard-candidate
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 14
+  verify-windows:
+    needs: distribution
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: codeguard-candidate
+          path: ${{ runner.temp }}/dist/
+      - name: التحقق من حزمة التوزيع وتشغيل الملف التنفيذي نفسه
+        env:
+          EXPECTED: ${{ needs.distribution.outputs.checksum }}
+        run: |
+          python -X utf8 production/release.py verify "$env:RUNNER_TEMP/dist" "$env:EXPECTED"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -X utf8 production/smoke.py "$env:RUNNER_TEMP/dist/codeguard-windows-amd64.exe"

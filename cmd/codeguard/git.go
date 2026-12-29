@@ -72,7 +72,7 @@ func history(args []string, out, diag io.Writer, engine scan.Engine) int {
 			if _, err := fmt.Fprintf(diag, "الالتزام %s، الملف رقم %d، ", h.Commit, h.File); err != nil {
 				return 2
 			}
-			if explainArabic(diag, scan.Report{Findings: []scan.Finding{h.Finding}}) != nil {
+			if explainFinding(diag, h.Finding) != nil {
 				return 2
 			}
 		}

@@ -25,7 +25,7 @@ func TestCLI(t *testing.T) {
 		{"match", []string{"scan", "-"}, strings.NewReader("hello\r\npassword=" + marker), 1, `{"version":"2","findings":[{"path":null,"severity":"high","confidence":"medium","fingerprint":"742560e0cc0875eadbe4dae30ed4448fabaa24964f22d8744d26034f7109b8e1","rule":"credential-assignment","line":2}]}`},
 		{"path", []string{"scan", marker + "/missing"}, nil, 2, ""},
 		{"usage", []string{marker}, nil, 2, ""},
-		{"read", []string{"scan"}, io.MultiReader(strings.NewReader("password="+marker+"\n"), iotest.ErrReader(errors.New(marker))), 2, ""},
+		{"read", []string{"scan"}, io.MultiReader(strings.NewReader("password="+marker+"\n"), iotest.ErrReader(errors.New(marker))), 2, `{"version":"partial-2","complete":false,"reason":"read","findings":[{"path":null,"severity":"high","confidence":"medium","fingerprint":"f92dc5e910602bb3e108182a40e0ab5cc2dc6f284a1b543da3c255eaa65588b6","rule":"credential-assignment","line":1}]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, diag bytes.Buffer
@@ -85,5 +85,37 @@ func TestFingerprintIndependence(t *testing.T) {
 	fp := get("src/main.go", "password=11111111")
 	if fp != get("src/main.go", "password=22222222") || fp == get("cmd/main.go", "password=11111111") || fp == get("src/main.go", "\npassword=11111111") {
 		t.Fatal("البصمة لا تتبع الموضع وحده")
+	}
+}
+
+type failedDiagnostic struct{ err error }
+
+func (w failedDiagnostic) Write([]byte) (int, error) { return 0, w.err }
+
+func TestFindingExplanation(t *testing.T) {
+	for _, tc := range []struct{ rule, prefix string }{
+		{"private-key", "ترويسة مفتاح"},
+		{"database-uri", "بيانات اعتماد ضمن"},
+		{"high-entropy", "قيمة مرتفعة"},
+		{"aws-access-key", "مفتاح أو معرّف"},
+		{"jwt", "رمز وصول"},
+		{"credential-assignment", "بيانات اعتماد محتملة"},
+		{"synthetic-untrusted", "تطابق نمط"},
+	} {
+		t.Run(tc.rule, func(t *testing.T) {
+			path := "synthetic-sensitive"
+			hit := scan.Finding{Line: 17, Rule: tc.rule, Path: &path, Fingerprint: path}
+			var single, batch bytes.Buffer
+			if explainFinding(&single, hit) != nil || !strings.HasPrefix(single.String(), "السطر 17 — "+tc.prefix) || strings.Contains(single.String(), "synthetic") {
+				t.Fatal("شرح غير صحيح أو تسريب بيانات الموضع")
+			}
+			report := scan.Report{Findings: []scan.Finding{hit, hit}}
+			if explainArabic(&batch, report) != nil || batch.String() != strings.Repeat(single.String(), 2) {
+				t.Fatal("تغيّر الشرح عند تجميع النتائج")
+			}
+			if explainArabic(failedDiagnostic{io.ErrClosedPipe}, report) != io.ErrClosedPipe {
+				t.Fatal("لم يصل خطأ الكتابة إلى المستدعي")
+			}
+		})
 	}
 }

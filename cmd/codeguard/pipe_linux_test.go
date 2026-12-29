@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -57,9 +58,45 @@ func TestPartialPipeTimeout(t *testing.T) {
 		cmd.Wait()
 		t.Fatal("تعذّرت كتابة العينة")
 	}
-	err = cmd.Wait()
+	checkCancelledReport(t, cmd.Wait(), &out, &diag)
+}
+
+func TestContainerTermination(t *testing.T) {
+	if os.Getenv("CODEGUARD_TERMINATION_TEST") == "child" {
+		os.Args = []string{"codeguard", "scan", "-"}
+		main()
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestContainerTermination$")
+	cmd.Env = append(os.Environ(), "CODEGUARD_TERMINATION_TEST=child")
+	var out, diag bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &diag
+	pipe, err := cmd.StdinPipe()
+	if err != nil || cmd.Start() != nil {
+		t.Fatal("تعذر بدء اختبار الإلغاء")
+	}
+	defer pipe.Close()
+	// نتجاوز سعة الأنبوب كي لا تصل الإشارة قبل بدء قراءة الأسطر.
+	if _, err = pipe.Write([]byte("password=synthetic-marker\n" + strings.Repeat("clean\n", 400000))); err != nil || cmd.Process.Signal(syscall.SIGTERM) != nil {
+		cmd.Process.Kill()
+		cmd.Wait()
+		t.Fatal("تعذر إرسال الإشارة")
+	}
+	checkCancelledReport(t, cmd.Wait(), &out, &diag)
+}
+
+func checkCancelledReport(t *testing.T, err error, out, diag *bytes.Buffer) {
+	t.Helper()
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(out.String(), `"reason":"cancelled"`) || strings.Count(out.String(), `"fingerprint"`) != 1 || strings.Contains(out.String()+diag.String(), "synthetic-") {
-		t.Fatal("نتائج المهلة غير سليمة")
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		t.Fatal("لم يعلن الفحص نقص التغطية")
+	}
+	report := out.String()
+	if !strings.Contains(report, `"reason":"cancelled"`) || !strings.Contains(report, `"complete":false`) || strings.Count(report, `"fingerprint"`) != 1 {
+		t.Fatal("لم تُحفظ النتيجة المكتملة وحدها عند الإلغاء")
+	}
+	if strings.Contains(report+diag.String(), "synthetic-") {
+		t.Fatal("تسربت علامة العينة عند الإلغاء")
 	}
 }

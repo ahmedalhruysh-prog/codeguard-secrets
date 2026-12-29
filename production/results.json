@@ -1,0 +1,510 @@
+[
+ {
+  "case": "files",
+  "seconds": 1.2953,
+  "peakKiB": 22584,
+  "cpu": 1.479,
+  "scanned": 16384,
+  "findings": 2048,
+  "complete": true,
+  "errors": {},
+  "workers": 1
+ },
+ {
+  "case": "files",
+  "seconds": 1.1949,
+  "peakKiB": 22756,
+  "cpu": 1.5624,
+  "scanned": 16384,
+  "findings": 2048,
+  "complete": true,
+  "errors": {},
+  "workers": 4
+ },
+ {
+  "case": "files",
+  "seconds": 0.9593,
+  "peakKiB": 23120,
+  "cpu": 1.2498,
+  "scanned": 16384,
+  "findings": 2048,
+  "complete": true,
+  "errors": {},
+  "workers": 8
+ },
+ {
+  "case": "file-limit",
+  "seconds": 0.174,
+  "peakKiB": 16872,
+  "cpu": 0.2111,
+  "scanned": 512,
+  "findings": 64,
+  "complete": false,
+  "errors": {
+   "files": 1
+  }
+ },
+ {
+  "case": "result-limit",
+  "seconds": 0.7524,
+  "peakKiB": 22056,
+  "cpu": 0.8303,
+  "scanned": 10000,
+  "findings": 50,
+  "complete": false,
+  "errors": {
+   "files": 1,
+   "findings": 1200
+  }
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2253,
+  "peakKiB": 17640,
+  "cpu": 0.1167,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2474,
+  "peakKiB": 17512,
+  "cpu": 0.169,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2405,
+  "peakKiB": 18024,
+  "cpu": 0.1227,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.3071,
+  "peakKiB": 18152,
+  "cpu": 0.1787,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1184,
+  "peakKiB": 18152,
+  "cpu": 0.0856,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1185,
+  "peakKiB": 17896,
+  "cpu": 0.0681,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1562,
+  "peakKiB": 17892,
+  "cpu": 0.0927,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1915,
+  "peakKiB": 17512,
+  "cpu": 0.1288,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1525,
+  "peakKiB": 17768,
+  "cpu": 0.0819,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2007,
+  "peakKiB": 17828,
+  "cpu": 0.1126,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1659,
+  "peakKiB": 16744,
+  "cpu": 0.1194,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1337,
+  "peakKiB": 17000,
+  "cpu": 0.1199,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1096,
+  "peakKiB": 18024,
+  "cpu": 0.0896,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1269,
+  "peakKiB": 17640,
+  "cpu": 0.0814,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.054,
+  "peakKiB": 17640,
+  "cpu": 0.0447,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.126,
+  "peakKiB": 17636,
+  "cpu": 0.072,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0926,
+  "peakKiB": 17188,
+  "cpu": 0.0599,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1891,
+  "peakKiB": 16744,
+  "cpu": 0.1086,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1293,
+  "peakKiB": 17836,
+  "cpu": 0.0704,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1552,
+  "peakKiB": 16616,
+  "cpu": 0.0909,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0889,
+  "peakKiB": 17380,
+  "cpu": 0.0512,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.102,
+  "peakKiB": 16744,
+  "cpu": 0.0543,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0891,
+  "peakKiB": 16544,
+  "cpu": 0.0445,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0718,
+  "peakKiB": 17384,
+  "cpu": 0.0441,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0929,
+  "peakKiB": 17508,
+  "cpu": 0.0736,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0861,
+  "peakKiB": 18024,
+  "cpu": 0.05,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0936,
+  "peakKiB": 18792,
+  "cpu": 0.0585,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0902,
+  "peakKiB": 17768,
+  "cpu": 0.0593,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2136,
+  "peakKiB": 18152,
+  "cpu": 0.1142,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2177,
+  "peakKiB": 18280,
+  "cpu": 0.0965,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.109,
+  "peakKiB": 16744,
+  "cpu": 0.0705,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1544,
+  "peakKiB": 16868,
+  "cpu": 0.1094,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.2364,
+  "peakKiB": 17256,
+  "cpu": 0.0817,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1783,
+  "peakKiB": 16744,
+  "cpu": 0.0693,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1246,
+  "peakKiB": 18276,
+  "cpu": 0.0775,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1044,
+  "peakKiB": 17128,
+  "cpu": 0.0667,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.1396,
+  "peakKiB": 18020,
+  "cpu": 0.0694,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.102,
+  "peakKiB": 18152,
+  "cpu": 0.0734,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.0891,
+  "peakKiB": 17444,
+  "cpu": 0.0604,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "parallel",
+  "seconds": 0.118,
+  "peakKiB": 18020,
+  "cpu": 0.0779,
+  "scanned": 512,
+  "findings": 64,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "256MiB",
+  "seconds": 0.3002,
+  "peakKiB": 16612,
+  "cpu": 0.6559,
+  "scanned": 32,
+  "findings": 32,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "256MiB",
+  "seconds": 0.3621,
+  "peakKiB": 17000,
+  "cpu": 0.7136,
+  "scanned": 32,
+  "findings": 32,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "256MiB",
+  "seconds": 0.4234,
+  "peakKiB": 16616,
+  "cpu": 0.8797,
+  "scanned": 32,
+  "findings": 32,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "256MiB",
+  "seconds": 0.4215,
+  "peakKiB": 17256,
+  "cpu": 0.8414,
+  "scanned": 32,
+  "findings": 32,
+  "complete": true,
+  "errors": {}
+ },
+ {
+  "case": "256MiB",
+  "seconds": 0.3526,
+  "peakKiB": 17128,
+  "cpu": 0.7032,
+  "scanned": 32,
+  "findings": 32,
+  "complete": true,
+  "errors": {}
+ }
+]

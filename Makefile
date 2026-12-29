@@ -29,18 +29,35 @@ fuzz:
 	go test ./scan -run='^$$' -fuzz='^FuzzSafePath$$' -fuzztime=$(FUZZTIME)
 
 .PHONY: quality
-quality: build
+quality: regression stress
+
+.PHONY: regression stress bench
+regression: build
 	python3 scripts/quality.py
 	python3 scripts/independent.py
 	python3 scripts/projects.py
 	python3 scripts/git-quality.py
 	python3 scripts/findings-quality.py
-	python3 scripts/findings-stress.py
 	python3 scripts/findings-quality.py --report
 	python3 scripts/policy-quality.py
-	python3 scripts/report-memory.py
 	@python3 evaluation/holdout.py > bin/holdout.txt && diff -u evaluation/after.txt bin/holdout.txt
 	@python3 evaluation/challenge.py bin/codeguard > bin/challenge.txt && diff -u evaluation/challenge-after.txt bin/challenge.txt
 	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u performance/review/regression.txt bin/verification.txt
 	@python3 performance/evaluate.py bin/codeguard > bin/phase8.txt && diff -u performance/review/eval.txt bin/phase8.txt
 	@python3 performance/review/validate.py bin/codeguard > bin/review.txt && diff -u performance/review/new.txt bin/review.txt
+
+stress: build
+	python3 scripts/findings-stress.py
+	python3 scripts/report-memory.py
+
+bench:
+	go test -run='^$$' -bench=. -benchmem ./...
+
+.PHONY: candidate verify-candidate
+candidate:
+	mkdir -p bin
+	python3 production/test_release.py
+	python3 production/release.py build bin/candidate
+
+verify-candidate:
+	python3 production/release.py verify bin/candidate "$$EXPECTED_SHA256"
