@@ -165,6 +165,8 @@ func specificity(id string, custom bool, score int) int {
 	switch id {
 	case "anthropic-key", "gemini-key", "sendgrid-key", "telegram-token", "vault-token":
 		return 5
+	case "twilio-key-sid":
+		return 0
 	case "high-entropy":
 		return 0
 	case "credential-assignment":
@@ -523,10 +525,13 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 				continue
 			}
 			value := line[s:e]
+			if rule.ID == "basic-auth" && !validBasic(value) {
+				continue
+			}
 			if rule.ID == "openai-key" && bytes.HasPrefix(value, []byte("sk-ant-")) {
 				continue
 			}
-			if ((Contextual(rule.ID) || rule.ID == "azure-client-secret" || rule.ID == "firebase-key") && indirect(line, s, e)) || placeholder.Match(value) || bytes.Equal(value, []byte("AKIAIOSFODNN7EXAMPLE")) {
+			if ((Contextual(rule.ID) || rule.ID == "http-userinfo" || rule.ID == "azure-client-secret" || rule.ID == "firebase-key") && indirect(line, s, e)) || placeholder.Match(value) || bytes.Equal(value, []byte("AKIAIOSFODNN7EXAMPLE")) {
 				continue
 			}
 			left := line[max(0, s-80):s]
@@ -534,6 +539,9 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 				continue
 			}
 			score := contextScore(localLeft(left), rule.Score)
+			if rule.ID == "bearer-token" && len(value) < 16 && idx[0] < 80 && labelField.Match(line[:idx[0]]) && plainIdentifier.Match(value) {
+				score = 35
+			}
 			if rule.Score >= 35 {
 				score = max(35, score)
 			}
@@ -582,7 +590,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 		}
 		found, plain := result.found, result.plain
 		accepted = accepted || found
-		if found || plain && !clue.Match(line[max(0, s-80):s]) {
+		if found || plain && !clue.Match(line[max(0, s-80):s]) && !secretField.Match(localLeft(line[max(0, s-80):s])) {
 			covered = append(covered, span{s, e})
 		}
 	}
@@ -639,7 +647,7 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 		}
 		left := line[max(0, s-80):s]
 		left = localLeft(left)
-		strong := strongKey.Match(left)
+		strong := strongKey.Match(left) || secretField.Match(left)
 		if len(value) < 20 && !material.Match(left) {
 			continue
 		}
@@ -662,7 +670,10 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 			}
 		}
 		if !sensitive {
-			if h < 4.55 || len(value) < 32 || isHex(value) {
+			// تُراجع القيم العشوائية الملتبسة ولا نحذفها بناءً على اسم المعرّف.
+			mixed := h >= 4 && digit.Match(value) && mixedCase.Match(value)
+			weak := mixed && (metadataField.Match(left) || h >= 4.3 && bareKey.Match(left))
+			if len(value) < 32 || isHex(value) || h < 4.55 && !weak {
 				continue
 			}
 			// نتجنب تصنيف الاسم المبتور عند بلوغ حد السياق.

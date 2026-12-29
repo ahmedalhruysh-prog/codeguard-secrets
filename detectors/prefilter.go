@@ -17,6 +17,10 @@ var classes = func() [256]byte {
 }()
 
 func candidate(data []byte) bool {
+	// حذف كتل الفراغ الختامية هنا فقط يحافظ على النص الأصلي للتحليل.
+	for len(data) >= 16 && string(data[len(data)-16:]) == "                " {
+		data = data[:len(data)-16]
+	}
 	n := 0
 	for _, c := range data {
 		switch classes[c] {

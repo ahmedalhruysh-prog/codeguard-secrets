@@ -103,3 +103,41 @@ func TestReportsPolicyBoundaries(t *testing.T) {
 	}
 	check(3, "config", "validate", "--store", store)
 }
+
+func TestConfidenceViewRetainsEvidence(t *testing.T) {
+	t.Chdir(t.TempDir())
+	v := "aZ7tRx2nVE0mLP6Qk9dW4Yj8Fc3bU5HgSi1o"
+	if err := os.WriteFile("sample.txt", []byte("object_id="+v+"\njob_id="+v+"\npublic label bearer abc123456"), 0600); err != nil {
+		t.Fatal("تعذر إنشاء العينة")
+	}
+	for _, level := range []string{"low", "medium", "high"} {
+		var out, diag bytes.Buffer
+		args := []string{"report", "generate", "--format", "json", "--policy", "custom", "--min-severity", "low", "--min-confidence", level}
+		code := reports(args, &out, &diag)
+		var doc struct {
+			Summary struct {
+				Decision struct {
+					Reason     string
+					Violations int
+				}
+			}
+			Rows []struct{ Confidence string }
+		}
+		if json.Unmarshal(out.Bytes(), &doc) != nil || len(doc.Rows) != 3 || bytes.Contains(out.Bytes(), []byte(v)) || bytes.Contains(diag.Bytes(), []byte(v)) {
+			t.Fatal("فقدان مواضع أو تسريب")
+		}
+		for _, r := range doc.Rows {
+			if r.Confidence != "low" {
+				t.Fatal("ثقة غير صحيحة")
+			}
+		}
+		d := doc.Summary.Decision
+		if level == "low" {
+			if code != 1 || d.Violations != 3 {
+				t.Fatal("فقدان مخالفة")
+			}
+		} else if code != 0 || d.Violations != 0 || !bytes.Contains([]byte(d.Reason), []byte("دون عتبات السياسة 3")) {
+			t.Fatal("تصفية صامتة")
+		}
+	}
+}

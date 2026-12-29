@@ -1,7 +1,10 @@
 // تفصل حزمة policy قرار القبول عن اختيار قواعد الكشف.
 package policy
 
-import "github.com/ahmedalhruysh-prog/codeguard-secrets/findings"
+import (
+	"fmt"
+	"github.com/ahmedalhruysh-prog/codeguard-secrets/findings"
+)
 
 type Settings struct {
 	Profile       string `json:"profile"`
@@ -43,12 +46,13 @@ func Evaluate(r findings.Report, s Settings) Decision {
 	if !ok {
 		return Decision{3, "سياسة غير صالحة", 0}
 	}
-	n := 0
+	n, eligible := 0, 0
 	for _, g := range r.Groups {
 		for _, l := range g.Locations {
 			if l.Exception != 0 || l.LocationStatus == "previous" {
 				continue
 			}
+			eligible++
 			for _, e := range l.Evidence {
 				if rank(e.Severity) >= rank(effective.MinSeverity) && rank(e.Confidence) >= rank(effective.MinConfidence) {
 					n++
@@ -57,11 +61,14 @@ func Evaluate(r findings.Report, s Settings) Decision {
 			}
 		}
 	}
+	d := Decision{0, "عدد المواضع المطابقة ضمن الحد المسموح", n}
 	if !r.Complete || len(r.Errors) > 0 {
-		return Decision{2, "الفحص غير مكتمل", n}
+		d = Decision{2, "الفحص غير مكتمل", n}
+	} else if n > effective.MaxNew {
+		d = Decision{1, "تجاوز عدد المواضع النشطة المطابقة الحد المسموح", n}
 	}
-	if n > effective.MaxNew {
-		return Decision{1, "تجاوز عدد المواضع النشطة المطابقة الحد المسموح", n}
+	if eligible > n {
+		d.Reason += fmt.Sprintf("، عدد المواضع النشطة دون عتبات السياسة %d", eligible-n)
 	}
-	return Decision{0, "عدد المواضع المطابقة ضمن الحد المسموح", n}
+	return d
 }
