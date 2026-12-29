@@ -44,3 +44,12 @@ quality: build
 	@python3 evaluation/verification.py bin/codeguard > bin/verification.txt && diff -u performance/review/regression.txt bin/verification.txt
 	@python3 performance/evaluate.py bin/codeguard > bin/phase8.txt && diff -u performance/review/eval.txt bin/phase8.txt
 	@python3 performance/review/validate.py bin/codeguard > bin/review.txt && diff -u performance/review/new.txt bin/review.txt
+
+.PHONY: candidate verify-candidate
+candidate:
+	mkdir -p bin
+	python3 production/test_release.py
+	python3 production/release.py build bin/candidate
+
+verify-candidate:
+	python3 production/release.py verify bin/candidate "$$EXPECTED_SHA256"
