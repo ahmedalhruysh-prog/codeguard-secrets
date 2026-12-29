@@ -157,6 +157,10 @@ jobs:
           python3 production/release.py verify "$RUNNER_TEMP/dist" "$checksum"
           python3 production/smoke.py "$RUNNER_TEMP/dist/codeguard-linux-amd64"
           echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+          echo "::notice title=SHA256SUMS::$checksum"
+          while read -r hash filename; do
+            echo "::notice title=$filename::$hash"
+          done < "$RUNNER_TEMP/dist/SHA256SUMS"
           echo "SHA256SUMS SHA-256 $checksum" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
