@@ -1,3 +1,3 @@
 package findings
 
-const policyRevision = "0809e8d29a3fec589de6037da5986c2ac57db37064e3e05bc5e57a71bcb14d32"
+const policyRevision = "2a4c0ee98eb3c11b5aff2177f20d0abc807ffca41d43a6200b309e775f716762"

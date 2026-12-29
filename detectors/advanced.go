@@ -293,7 +293,7 @@ func fixtureIdentifier(left, value, right []byte, h float64) bool {
 		return false
 	}
 	field := bytes.TrimLeft(left, " \t")
-	if !(len(value) <= 48 && h < 5.4 && metadataField.Match(field)) && !(h < 5 && fixtureField.Match(field)) && !(len(value) <= 64 && buildField.Match(field)) {
+	if !(h < 5 && fixtureField.Match(field)) && !(len(value) <= 64 && buildField.Match(field)) {
 		return false
 	}
 	if quote := left[len(left)-1]; quote == '"' || quote == '\'' {
@@ -528,9 +528,6 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 			if rule.ID == "basic-auth" && !validBasic(value) {
 				continue
 			}
-			if rule.ID == "bearer-token" && len(value) < 16 && idx[0] < 80 && labelField.Match(line[:idx[0]]) && plainIdentifier.Match(value) {
-				continue
-			}
 			if rule.ID == "openai-key" && bytes.HasPrefix(value, []byte("sk-ant-")) {
 				continue
 			}
@@ -542,6 +539,9 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 				continue
 			}
 			score := contextScore(localLeft(left), rule.Score)
+			if rule.ID == "bearer-token" && len(value) < 16 && idx[0] < 80 && labelField.Match(line[:idx[0]]) && plainIdentifier.Match(value) {
+				score = 35
+			}
 			if rule.Score >= 35 {
 				score = max(35, score)
 			}
@@ -670,11 +670,13 @@ func (a *analysis) layer(line []byte, depth, frame int, offsets []uint16, cache 
 			}
 		}
 		if !sensitive {
-			if len(value) < 32 || isHex(value) || h < 4.55 && !(h >= 4.3 && bareKey.Match(left) && digit.Match(value) && mixedCase.Match(value)) {
+			// تُراجع القيم العشوائية الملتبسة ولا نحذفها بناءً على اسم المعرّف.
+			mixed := h >= 4 && digit.Match(value) && mixedCase.Match(value)
+			weak := mixed && (metadataField.Match(left) || h >= 4.3 && bareKey.Match(left))
+			if len(value) < 32 || isHex(value) || h < 4.55 && !weak {
 				continue
 			}
 			// نتجنب تصنيف الاسم المبتور عند بلوغ حد السياق.
-
 			if fixtureIdentifier(left, value, line[e:], h) {
 				continue
 			}

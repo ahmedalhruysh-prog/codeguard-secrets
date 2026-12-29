@@ -10,7 +10,7 @@ func TestMetadataAndSecrets(t *testing.T) {
 	e := Default()
 	h := strings.Repeat("0123abcd", 4)
 	for i, v := range []string{
-		"job_id=" + sample, "AC" + h,
+		"AC" + h,
 		"account_sid=AC" + h,
 		"TWILIO_ACCOUNT_SID=AC" + h,
 		"https://user@host.invalid",
@@ -80,5 +80,26 @@ func TestProviderBoundariesAndRoles(t *testing.T) {
 		if len(hits) != 1 || hits[0].Rule != "http-userinfo" {
 			t.Error("تصنيف اعتماد رابط غير صحيح")
 		}
+	}
+}
+
+func TestWeakEntropyBand(t *testing.T) {
+	v := sample[:20] + sample[:16]
+	if h := Entropy([]byte(v)); h < 4 || h >= 4.55 {
+		t.Fatal("خارج نطاق اختبار الثقة")
+	}
+	e := Default()
+	for _, field := range []string{"job_id", "object_id", "public_nonce"} {
+		hits := e([]byte(field + "=" + v))
+		if len(hits) != 1 || hits[0].Rule != "high-entropy" || hits[0].Confidence != "low" {
+			t.Fatal("فقدان دليل ضعيف")
+		}
+		hits = e([]byte(field + "=ghp_" + sample))
+		if len(hits) != 1 || hits[0].Rule != "github-token" || hits[0].Confidence == "low" {
+			t.Fatal("خفض ثقة قاعدة متخصصة")
+		}
+	}
+	if len(RuleIDs()) != 54 {
+		t.Fatal("تغير عدد القواعد")
 	}
 }

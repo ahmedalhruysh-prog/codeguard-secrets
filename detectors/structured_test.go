@@ -34,9 +34,9 @@ func TestStructuredEvidence(t *testing.T) {
 			}
 		})
 	}
-	for _, s := range []string{"public label bearer abc123456", "object_id=" + sample, "public_nonce=" + sample} {
-		if len(engine([]byte(s))) != 0 {
-			t.Error("إنذار لبيانات عامة")
+	for _, s := range []string{"public label bearer abc123456", "object_id=" + sample, "public_nonce=" + sample, "job_id=" + sample, "object_id=" + sample + sample[:13], "object_id=" + sample + sample[:14]} {
+		if hits := engine([]byte(s)); len(hits) != 1 || hits[0].Confidence != "low" {
+			t.Error("يجب إبقاء المؤشر الملتبس بثقة منخفضة")
 		}
 	}
 	for _, s := range []string{"Authorization: Bearer abc123456", "object_id=ghp_" + sample, "public_nonce=ghp_" + sample, "private_object_id=" + sample, "public label Bearer " + sample} {
