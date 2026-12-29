@@ -246,7 +246,6 @@ func sameTarget(name string, original os.FileInfo) bool {
 }
 
 func scanDirectory(ctx context.Context, f *os.File, name string, original os.FileInfo, engine scan.Engine, o discovery.Options, explain bool, out, diag io.Writer) int {
-
 	tree, err := discovery.Scan(ctx, f, engine, o)
 	if err != nil || !sameTarget(name, original) || json.NewEncoder(out).Encode(tree) != nil {
 		fmt.Fprintln(diag, "تعذّر إصدار تقرير المجلد")
@@ -260,7 +259,7 @@ func scanDirectory(ctx context.Context, f *os.File, name string, original os.Fil
 			if _, err := fmt.Fprintf(diag, "الملف رقم %d، ", item.File); err != nil {
 				return 2
 			}
-			if explainArabic(diag, scan.Report{Findings: []scan.Finding{item.Finding}}) != nil {
+			if explainFinding(diag, item.Finding) != nil {
 				return 2
 			}
 		}
