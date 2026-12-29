@@ -1,0 +1,4 @@
+tool,group,tuned,total,completed,seconds_min,seconds_median,seconds_max,seconds_sd,cpu_min,cpu_median,cpu_max,cpu_sd,peakKiB_min,peakKiB_median,peakKiB_max,peakKiB_sd,MBps_min,MBps_median,MBps_max,MBps_sd,distinct_min,distinct_median,distinct_max,distinct_sd,outliers
+workers-1,history,False,10,10,0.115645,0.204482,0.308949,0.069121,0.123824,0.206812,0.308555,0.061734,26456,26930.0,39328,3724.120385,,,,,30,30.0,30,0.0,[]
+workers-2,history,False,10,10,0.117434,0.222619,0.41991,0.085802,0.119733,0.226488,0.433313,0.086994,30248,30692.0,44492,5139.358341,,,,,30,30.0,30,0.0,"[1, 4, 5]"
+workers-4,history,False,10,10,0.1297,0.205051,0.304912,0.049228,0.135912,0.217152,0.322408,0.051373,36992,37592.0,51060,6093.485361,,,,,30,30.0,30,0.0,[7]
