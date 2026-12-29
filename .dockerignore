@@ -19,3 +19,6 @@
 !config/*.go
 !reporting/
 !reporting/*.go
+
+# لا تدخل عينات الاختبار في سياق بناء المحرك
+**/*_test.go
