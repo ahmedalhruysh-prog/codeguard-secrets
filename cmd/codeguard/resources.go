@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"syscall"
 	"time"
 
 	"github.com/ahmedalhruysh-prog/codeguard-secrets/detectors"
@@ -34,7 +35,7 @@ func (b budget) start() (context.Context, context.CancelFunc) {
 	// لا نقرب المهلة إلى الصفر لمجرد أن جدولة المؤقت أبطأ من ذلك.
 	duration := clockBudget(b.timeout, runtime.GOOS)
 	deadline := time.Now().Add(duration)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	if b.timeout == 0 {
 		return ctx, stop
 	}

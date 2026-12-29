@@ -253,3 +253,12 @@ check(partial.returncode == 2 and b"synthetic-canary" not in partial.stdout + pa
 payload = json.loads(partial.stdout)
 check(Draft202012Validator(partial_schema).is_valid(payload) and len(payload["findings"]) == 1)
 check(not current.is_valid(payload))
+
+# فشل القراءة لا يسقط النتائج المكتملة ولا يسمح بضم السطر المبتور.
+read_schema = contract("report-partial", "2")
+interrupted = subprocess.run(sys.argv[1:] + ["scan", "-"], capture_output=True,
+    input=b"password=synthetic-canary\npassword="+b"x"*(1024*1024+1), timeout=15)
+check(interrupted.returncode == 2 and b"synthetic-canary" not in interrupted.stdout+interrupted.stderr)
+read_report = json.loads(interrupted.stdout)
+check(read_schema.is_valid(read_report) and len(read_report["findings"]) == 1)
+check(not read_schema.is_valid(dict(read_report, complete=True)))

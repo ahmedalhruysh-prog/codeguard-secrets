@@ -25,7 +25,7 @@ func TestCLI(t *testing.T) {
 		{"match", []string{"scan", "-"}, strings.NewReader("hello\r\npassword=" + marker), 1, `{"version":"2","findings":[{"path":null,"severity":"high","confidence":"medium","fingerprint":"742560e0cc0875eadbe4dae30ed4448fabaa24964f22d8744d26034f7109b8e1","rule":"credential-assignment","line":2}]}`},
 		{"path", []string{"scan", marker + "/missing"}, nil, 2, ""},
 		{"usage", []string{marker}, nil, 2, ""},
-		{"read", []string{"scan"}, io.MultiReader(strings.NewReader("password="+marker+"\n"), iotest.ErrReader(errors.New(marker))), 2, ""},
+		{"read", []string{"scan"}, io.MultiReader(strings.NewReader("password="+marker+"\n"), iotest.ErrReader(errors.New(marker))), 2, `{"version":"partial-2","complete":false,"reason":"read","findings":[{"path":null,"severity":"high","confidence":"medium","fingerprint":"f92dc5e910602bb3e108182a40e0ab5cc2dc6f284a1b543da3c255eaa65588b6","rule":"credential-assignment","line":1}]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, diag bytes.Buffer
