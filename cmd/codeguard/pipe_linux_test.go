@@ -58,11 +58,7 @@ func TestPartialPipeTimeout(t *testing.T) {
 		cmd.Wait()
 		t.Fatal("تعذّرت كتابة العينة")
 	}
-	err = cmd.Wait()
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(out.String(), `"reason":"cancelled"`) || strings.Count(out.String(), `"fingerprint"`) != 1 || strings.Contains(out.String()+diag.String(), "synthetic-") {
-		t.Fatal("نتائج المهلة غير سليمة")
-	}
+	checkCancelledReport(t, cmd.Wait(), &out, &diag)
 }
 
 func TestContainerTermination(t *testing.T) {
@@ -87,9 +83,20 @@ func TestContainerTermination(t *testing.T) {
 		cmd.Wait()
 		t.Fatal("تعذر إرسال الإشارة")
 	}
-	err = cmd.Wait()
+	checkCancelledReport(t, cmd.Wait(), &out, &diag)
+}
+
+func checkCancelledReport(t *testing.T, err error, out, diag *bytes.Buffer) {
+	t.Helper()
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(out.String(), `"reason":"cancelled"`) || strings.Count(out.String(), `"fingerprint"`) != 1 || strings.Contains(out.String()+diag.String(), "synthetic-marker") {
-		t.Fatal("فقد نتيجة عند إيقاف الحاوية")
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		t.Fatal("لم يعلن الفحص نقص التغطية")
+	}
+	report := out.String()
+	if !strings.Contains(report, `"reason":"cancelled"`) || !strings.Contains(report, `"complete":false`) || strings.Count(report, `"fingerprint"`) != 1 {
+		t.Fatal("لم تُحفظ النتيجة المكتملة وحدها عند الإلغاء")
+	}
+	if strings.Contains(report+diag.String(), "synthetic-") {
+		t.Fatal("تسربت علامة العينة عند الإلغاء")
 	}
 }
